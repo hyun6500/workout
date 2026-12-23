@@ -166,7 +166,7 @@ async function getJson(q, ms) {
     const r = await fetch(CONFIG.API + '?Q=' + q, ctl ? { signal: ctl.signal } : {});
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const txt = await r.text();
-    try { return JSON.parse(txt); } catch (e) { throw new Error('NOTJSON'); }
+    try { return JSON.parse(txt); } catch (e) { throw new Error(/업뎃할 사람이 없/.test(txt) ? 'OLD' : 'NOTJSON'); }   // 옛 서버는 모르는 주소에 이 말로 답한다
   } finally { if (t) clearTimeout(t); }
 }
 
@@ -177,11 +177,12 @@ function readCache() {
 }
 function writeCache(pack) { store.set('data', { ver: CONFIG.APP_VERSION, at: DB.at, pack }); }
 
-/* 새 서버면 한 번, 옛 서버면 세 번 묻는다. 지난번에 어느 쪽이었는지 기억해 둔다 */
+/* 새 서버의 ?Q=app 하나면 다 온다. 옛 서버로 되돌렸을 때만 세 번 나눠 묻는다.
+   ?Q=dashboard 가 더 빨리 와도 먼저 쓰지 않는다. 거기에는 지난 해 보관 줄이 없어 누적과 등급이 틀리게 나온다 */
 async function fetchPack() {
   const tryNew = async () => {
     const j = await getJson('app');
-    if (!j || !j.v || !Array.isArray(j.m) || !j.m.length) throw new Error('OLD');
+    if (!j || !j.v || !Array.isArray(j.m) || !j.m.length) throw new Error('NOTJSON');
     return j;
   };
   const old = async () => {
@@ -194,13 +195,18 @@ async function fetchPack() {
     pack.late = Promise.all([getJson('quotejson').catch(() => null), getJson('inbody').catch(() => null)]);
     return pack;
   };
-  if (store.get('server', 0) === 3) {
-    try { return await tryNew(); } catch (e) { store.set('server', 2); return old(); }   // 서버를 되돌렸을 수도 있다
+  // 지난번에 옛 서버였으면 기다리는 동안 미리 물어 둔다. 그래도 새 서버가 답하면 그쪽을 쓴다
+  const early = store.get('server', 0) === 2 ? old() : null;
+  if (early) early.catch(() => {});
+  for (let left = 1; ; left--) {
+    try { return await tryNew(); }
+    catch (e) {
+      if (e.message === 'OLD') return early || old();
+      // 구글이 이따금 엉뚱한 화면을 준다. 한 번만 다시 묻는다
+      if (!left || !/^(HTTP|NOTJSON)/.test(e.message)) throw e;
+      await new Promise(r => setTimeout(r, 700));
+    }
   }
-  // 아직 모르거나 옛 서버로 알고 있으면 둘 다 묻고 먼저 온 쪽을 쓴다. 새 서버가 답하면 다음부터는 그쪽만 묻는다
-  const a = tryNew(), b = old();
-  a.then(() => store.set('server', 3), () => {}); b.catch(() => {});
-  try { return await (Promise.any ? Promise.any([a, b]) : a.catch(() => b)); } catch (e) { return b; }
 }
 
 let LOADING = null;
@@ -212,7 +218,7 @@ async function refresh() {
     DB.at = nowMs(); DB.fromCache = false;
     // 옛 서버에서는 명언과 인바디가 아직 없다. 지난번 것을 그대로 두어 화면이 깜빡이지 않게 한다
     ingest(pack);
-    if (pack.v === 3 || store.get('server', 0) !== 3) store.set('server', pack.v);
+    store.set('server', pack.v);
     writeCache(pack);
     if (late) {
       const [q, ib] = await late;
