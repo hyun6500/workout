@@ -14,7 +14,7 @@ function newsAll() {
     if (pc.finish && recent(pc.finish, late ? 28 : 14)) add('goal', n, pc.finish, 100, `${josa(n, '이/가')} 목표 ${pc.target}일을 채웠어요`, pc.extra ? `그 뒤로 ${pc.extra}일 더 했어요` : '오늘부터는 덤이에요');
     // 승급, 그리고 승급 직전
     const lv = levelOf(total);
-    if (lv.from && recent(p.dates[lv.from - 1], 14)) add('level', n, p.dates[lv.from - 1], 92, `${n}, ${lv.name} 승급`, `2023년부터 ${comma(lv.from)}번째 운동이었어요`);
+    if (lv.from && recent(p.dates[lv.from - 1], 14)) add('level', n, p.dates[lv.from - 1], 92, `${n}, ${lv.name} 승급`, `${S.years[0]}년부터 ${comma(lv.from)}번째 운동이었어요`);
     else if (lv.next && lv.need <= 3) add('near', n, null, 74 - lv.need, `${n}, ${lv.next}까지 ${lv.need}일`, `지금까지 ${comma(total)}일 운동했어요`);
     // 자기 최장 연속을 새로 쓰는 중
     if (st.cur >= 5) {
@@ -69,7 +69,7 @@ function newsAll() {
   if (cut) {
     let left = all, hit = null;
     for (let i = S.dates.length - 1; i >= 0 && !hit; i--) { const c = Object.keys(DB.days[S.dates[i]]).length; if (left - c < cut) hit = S.dates[i]; left -= c; }
-    if (recent(hit, 10)) add('mile', null, hit, 64, `다 같이 ${comma(cut)}번째 운동을 넘겼어요`, `2023년 1월부터 지금까지 ${comma(all)}번이에요`);
+    if (recent(hit, 10)) add('mile', null, hit, 64, `다 같이 ${comma(cut)}번째 운동을 넘겼어요`, `${S.years[0]}년 1월부터 지금까지 ${comma(all)}번이에요`);
   }
   return out.sort((a, b) => b.w - a.w);
 }

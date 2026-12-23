@@ -14,7 +14,7 @@ function cheer() {
   if (n) {
     const p = pace(n, S.Y), lv = levelOf(totalOf(n)), g = `goal:${n}:${S.Y}`, k = `level:${n}`;
     if (hasOwnTarget(n, S.Y) && p.done >= p.target && !seen[g]) { seen[g] = 1; msg = `올해 목표 ${p.target}일을 끝냈어요!`; }
-    if (seen[k] && seen[k] !== lv.name && !msg) msg = `${josa(lv.name, '이/가')} 됐어요!`;
+    if (seen[k] && LEVELS.findIndex(x => x[1] === seen[k]) < lv.lv - 1 && !msg) msg = `${josa(lv.name, '이/가')} 됐어요!`;   // 올라간 때만
     seen[k] = lv.name;
   }
   const a = 'all:' + S.T;

@@ -105,9 +105,23 @@ function fromGrid(rows) {
   return out;
 }
 
+/* 지난 해 기록의 보관 줄. 카톡봇이 25_전체 를 통째로 읽기 때문에 그 탭은 봇이 아는 모양 그대로 두고,
+   오래된 해는 다른 탭에 둔 뒤 종목사전 아래쪽의 숨긴 줄로 받는다. 한 줄이 한 달이다.
+   ['2023-01', '02 이름=클핏|03 이름=수영;이름=요가', '', ''] */
+const isOldRow = r => /^\d{4}-\d{2}$/.test(String(r[0]).trim());
+function oldDays(rows) {
+  const out = [];
+  for (const r of rows) for (const day of String(r[1]).split('|')) {
+    const m = day.match(/^(\d{2}) (.+)$/); if (!m) continue;
+    out.push([String(r[0]).trim() + '-' + m[1], m[2].split(';').map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })]);
+  }
+  return out;
+}
+
 /* 받은 묶음(옛 서버든 새 서버든 같은 모양)을 저장고에 담는다 */
 function ingest(pack) {
-  if (pack.dict) learnSports(pack.dict);
+  const dict = pack.dict || [];
+  learnSports(dict.filter(r => !isOldRow(r)));
   DB.members = pack.m.slice();
   DB.targets = {};
   for (const y in pack.g || {}) {
@@ -116,15 +130,14 @@ function ingest(pack) {
   }
   DB.days = {}; DB.cells = {};
   const T = today();
-  for (const [date, line] of pack.d) {
-    if (date < CONFIG.FIRST_DAY || date > T) continue;
-    for (const j in line) {
-      const n = pack.m[j], sp = readCell(line[j]);
-      if (!n || !sp.length) continue;
-      (DB.days[date] = DB.days[date] || {})[n] = sp;     // 같은 날짜 행이 둘이어도 덮지 않고 모은다
-      (DB.cells[date] = DB.cells[date] || {})[n] = line[j];
-    }
-  }
+  const put = (date, n, text) => {
+    const sp = readCell(text);
+    if (!n || !sp.length || date < CONFIG.FIRST_DAY || date > T) return;
+    (DB.days[date] = DB.days[date] || {})[n] = sp;       // 같은 날짜 행이 둘이어도 덮지 않고 모은다
+    (DB.cells[date] = DB.cells[date] || {})[n] = text;
+  };
+  for (const [date, who] of oldDays(dict.filter(isOldRow))) who.forEach(([n, text]) => { if (DB.members.includes(n)) put(date, n, text); });
+  for (const [date, line] of pack.d) for (const j in line) put(date, pack.m[j], line[j]);
   if (pack.quote && pack.quote.q) DB.quote = pack.quote;
   if (pack.inbody) DB.inbody = { loaded: true, records: pack.inbody.records || [], members: pack.inbody.members || {} };
   if (pack.edits) DB.edits = pack.edits;

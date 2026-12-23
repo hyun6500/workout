@@ -96,7 +96,7 @@ function vsHtml() {
     RK.b = M.filter(n => n !== RK.a).sort((x, y) => Math.abs((person(x).y[S.Y] || 0) - v) - Math.abs((person(y).y[S.Y] || 0) - v))[0];
   }
   const { a, b } = RK, m = n => { const p = pace(n), st = streak(n), yst = streak(n, S.Y + '-01-01'); return { month: person(n).ym[S.YM] || 0, year: p.done, rate: p.target ? Math.round(p.rate * 100) : 0, cur: st.cur, best: yst.best, kinds: Object.keys(person(n).spy[S.Y] || {}).length, all: totalOf(n) }; };
-  const A = m(a), B = m(b), rows = [['month', monthName(S.YM)], ['year', '올해'], ['rate', '목표 달성률', '%'], ['cur', '지금 연속'], ['best', '올해 최장 연속'], ['kinds', '올해 종목 수'], ['all', '2023년부터']];
+  const A = m(a), B = m(b), rows = [['month', monthName(S.YM)], ['year', '올해'], ['rate', '목표 달성률', '%'], ['cur', '지금 연속'], ['best', '올해 최장 연속'], ['kinds', '올해 종목 수'], ['all', S.years[0] + '년부터']];
   let wa = 0, wb = 0; rows.forEach(([k]) => { if (A[k] > B[k]) wa++; else if (B[k] > A[k]) wb++; });
   const mo = [], cm = +S.YM.slice(5); let ca = 0, cb = 0, win = [0, 0, 0];
   for (let i = 1; i <= cm; i++) { const k = S.Y + '-' + p2(i), x = person(a).ym[k] || 0, y = person(b).ym[k] || 0; ca += x; cb += y; mo.push([i, x, y, ca - cb]); win[x > y ? 0 : x < y ? 1 : 2]++; }
