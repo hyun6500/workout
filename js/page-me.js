@@ -32,7 +32,7 @@ function paceSec(n) {
   return `<section class="sec"><header><h2>올해 페이스</h2>${p.target ? `<span class="pill t-${p.grade}"><span class="dot ${p.grade}"></span>${over ? '목표 완주' : GRADE[p.grade]}</span>` : ''}</header><p class="big">${big}</p><p class="lead">${small}${p.need && p.rest >= 0 && p.left <= 45 && p.next ? ` 매일 하면 ${p.next.days}일 뒤 ${GRADE[p.next.to]}이에요.` : ''}</p></section>${lane}
   <section class="sec tight"><dl class="trio four"><div><dt>올해</dt><dd><b class="num">${p.done}</b>일${ly != null ? `<small>작년 이맘때 ${ly}</small>` : ''}</dd></div>
     <div><dt>${monthName(S.YM)}</dt><dd><b class="num">${person(n).ym[S.YM] || 0}</b>일<small>전달 ${person(n).ym[addMonth(S.YM, -1)] || 0}일</small></dd></div>
-    <div><dt>지금 연속</dt><dd><b class="num">${st.cur}</b>일<small>${st.cur ? '' : st.last ? agoText(st.last) : ''}</small></dd></div>
+    <div><dt>지금 연속</dt><dd><b class="num">${st.cur}</b>일<small>${st.cur ? mdShort(st.curFrom) + '부터' : st.last ? agoText(st.last) : ''}</small></dd></div>
     <div><dt>최장 연속</dt><dd><b class="num">${st.best}</b>일<small>${st.bestFrom ? `${st.bestFrom.slice(2, 4)}년 ${+st.bestFrom.slice(5, 7)}월` : ''}</small></dd></div></dl></section>`;
 }
 

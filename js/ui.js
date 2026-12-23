@@ -54,12 +54,19 @@ function toast(msg, ms) {
 /* ---------- 창 ----------
    아래에서 올라오는 창 하나를 돌려 쓴다. 뒤로 가기를 누르면 창만 닫힌다 */
 let SHEET_BACK = null;
+/* 창이나 결산이 떠 있는 동안 뒤쪽은 눌리지도 읽히지도 않게 한다 */
+function syncBehind() {
+  const s = !$('sheet').hidden, w = !$('wrap').hidden;
+  ['top', 'main', 'stamp', 'bar'].forEach(i => { $(i).inert = s || w; });
+  $('wrap').inert = s;
+  document.body.classList.toggle('locked', s || w);
+}
 function openSheet(html, opt) {
   opt = opt || {};
   const w = $('sheet'), wasOpen = !w.hidden;
   $('sheetBody').className = 'sheet-body ' + (opt.cls || '');
   $('sheetBody').innerHTML = `<button class="sheet-x" onclick="closeSheet()" aria-label="닫기">${icon('close', 20)}</button>${html}`;
-  w.hidden = false; document.body.classList.add('locked');
+  w.hidden = false; syncBehind();
   if (!wasOpen) { SHEET_BACK = document.activeElement; pushNav({ sheet: 1 }); }
   $('sheetBody').scrollTop = 0;
   const f = $('sheetBody').querySelector('[autofocus]') || $('sheetBody').querySelector('h2');
@@ -67,7 +74,7 @@ function openSheet(html, opt) {
 }
 function hideSheet() {
   const w = $('sheet'); if (w.hidden) return;
-  w.hidden = true; $('sheetBody').innerHTML = ''; document.body.classList.remove('locked');
+  w.hidden = true; $('sheetBody').innerHTML = ''; syncBehind();
   if (SHEET_BACK && SHEET_BACK.focus) { try { SHEET_BACK.focus({ preventScroll: true }); } catch (e) { /* 사라진 단추 */ } }
   SHEET_BACK = null;
 }
@@ -113,7 +120,7 @@ const errorHtml = e => `<div class="wait"><h2>기록을 불러오지 못했어�
 
 /* ---------- 고르는 줄 ---------- */
 const seg = (items, cur, fn, label) => `<div class="seg" role="tablist" aria-label="${esc(label || '')}">${items.map(([k, t]) => `<button role="tab" aria-selected="${k === cur}" class="${k === cur ? 'on' : ''}" onclick="${fn}('${k}')">${esc(t)}</button>`).join('')}</div>`;
-const stepper = (text, prev, next, fn) => `<div class="step"><button ${prev == null ? 'disabled' : ''} onclick="${fn}('${prev}')" aria-label="앞으로">${icon('back', 20)}</button><b>${esc(text)}</b><button ${next == null ? 'disabled' : ''} onclick="${fn}('${next}')" aria-label="뒤로">${icon('next', 20)}</button></div>`;
+const stepper = (text, prev, next, fn) => `<div class="step"><button ${prev == null ? 'disabled' : ''} onclick="${fn}('${prev}')" aria-label="이전">${icon('back', 20)}</button><b>${esc(text)}</b><button ${next == null ? 'disabled' : ''} onclick="${fn}('${next}')" aria-label="다음">${icon('next', 20)}</button></div>`;
 const sec = (title, body, opt) => { opt = opt || {}; return `<section class="sec ${opt.cls || ''}" ${opt.id ? `id="${opt.id}"` : ''}><header><h2>${title}</h2>${opt.side || ''}</header>${opt.lead ? `<p class="lead">${opt.lead}</p>` : ''}${body}</section>`; };
 const who = (n, size) => `<button class="who" onclick="go('me','${esc(n)}')">${cap(n, size || 26)}<b>${esc(n)}</b></button>`;
 

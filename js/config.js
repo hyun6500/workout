@@ -7,7 +7,7 @@ const CONFIG = {
   API: 'https://script.google.com/macros/s/AKfycbzhCy5M8_IpwhJO2EUzrc74FEewXiSgyewm7B0IegufBODEvOWzalijZSvT75dZ-QSh/exec',
 
   // 판을 올릴 때 index.html 의 ?v= 와 함께 바꾼다
-  APP_VERSION: '4.0.0',
+  APP_VERSION: '4.0.1',
 
   // 기록이 시작된 날. 이보다 앞선 날짜는 다루지 않는다
   FIRST_DAY: '2023-01-01',

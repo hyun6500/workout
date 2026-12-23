@@ -50,7 +50,7 @@ function wrapGroup(y) {
 
 function openWrap(y, who) {
   WR.y = +y; WR.who = who; WR.i = 0; WR.list = who === 'group' ? wrapGroup(+y) : wrapMine(+y, who);
-  const w = $('wrap'), was = !w.hidden; w.hidden = false; document.body.classList.add('locked');
+  const w = $('wrap'), was = !w.hidden; w.hidden = false; syncBehind();
   if (!was) pushNav({ wrap: 1 });
   drawWrap(); w.tabIndex = -1; w.focus({ preventScroll: true });
 }
@@ -62,6 +62,6 @@ function drawWrap() {
     <div class="wsl" aria-live="polite">${s.k ? `<p class="wk0">${s.k}</p>` : ''}<h2>${s.h}</h2>${s.s ? `<p class="ws0">${s.s}</p>` : ''}<div class="wv">${s.v}</div></div>`;
 }
 function wrapStep(d) { const k = WR.i + d; if (k < 0 || k >= WR.list.length) return; WR.i = k; drawWrap(); }
-function hideWrap() { const w = $('wrap'); if (w.hidden) return; w.hidden = true; w.innerHTML = ''; if ($('sheet').hidden) document.body.classList.remove('locked'); }
+function hideWrap() { const w = $('wrap'); if (w.hidden) return; w.hidden = true; w.innerHTML = ''; syncBehind(); }
 function closeWrap() { if ($('wrap').hidden) return; hideWrap(); if (history.state && history.state.wrap) history.back(); }
 { let x0 = null; $('wrap').addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true }); $('wrap').addEventListener('touchend', e => { if (x0 == null) return; const d = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(d) > 60) wrapStep(d < 0 ? 1 : -1); }, { passive: true }); }
