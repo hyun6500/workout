@@ -62,7 +62,7 @@ function rankYearHtml() {
   <div class="cols"><div>${sec(`${y}년 종목 장인`, masterList(masters(y)))}</div><div>${sec('다 같이', `<p class="big">${comma(groupYear(y))}일</p><p class="lead">${y > S.years[0] ? `${y - 1}년 ${cur ? '같은 날까지' : ''}보다 ${df ? `${comma(Math.abs(df))}일 ${df > 0 ? '많아요' : '적어요'}` : '많지도 적지도 않아요'}.` : '기록을 시작한 해예요.'}</p>
     <div class="btns"><button class="btn ghost" onclick="openReport('year','${y}')">${icon('copy', 19)}${y}년 결산 글</button>${!cur || inSeason() ? `<button class="btn ghost" onclick="openWrap(${y},'group')">시상식 보기</button>` : ''}</div>`)}</div></div>`;
 }
-const masterList = list => list.length ? `<ul class="ms">${list.slice(0, 12).map(m => `<li><span class="em">${emo(m.k)}</span><b>${esc(m.k)}</b><span class="ms-w">${m.top.map(t => who(t.name, 22)).join('')}</span><b class="num">${m.top[0].n}</b><small>${m.second ? `${esc(m.second.name)} ${m.second.n}` : '혼자'}</small></li>`).join('')}</ul>` : '<p class="empty">다섯 번 넘게 한 사람이 아직 없어요</p>';
+const masterList = list => list.length ? `<ul class="ms">${list.slice(0, 12).map(m => `<li><span class="em">${emo(m.k)}</span><b>${esc(m.k)}</b><span class="ms-w">${m.top.map(t => who(t.name, 22)).join('')}</span><b class="num">${m.top[0].n}</b><small>${m.second ? `${esc(m.second.name)} ${m.second.n}` : '혼자'}</small></li>`).join('')}</ul>` : '<p class="empty">다섯 번 이상 한 사람이 아직 없어요</p>';
 
 /* ---------- 역대 ---------- */
 function rankAllHtml() {
