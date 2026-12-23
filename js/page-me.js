@@ -1,322 +1,112 @@
-/* =====================================================================
-   page-me.js — 개인 기록 탭
-   프로필 히어로(레벨·XP), 배지, 종목 도넛, 운동 달력, 개인 히트맵, 페이스 넛지
-   ===================================================================== */
-/* =================================================================
-   페이지 5: 개인 기록 (멤버 클릭 시)
-   ================================================================= */
-function renderMe(){
-  const name=S.selMember||MEMBERS[0];
-  document.getElementById('page-me').innerHTML = `
-    <div class="sec-eyebrow">Profile</div>
-    <div class="sec-title">개인 기록</div>
-    <div class="sec-desc">멤버를 선택하면 레벨·연속 스트릭·종목 구성·요일 패턴·달성 배지를 볼 수 있어요.</div>
-    <div class="member-picker" id="memberPicker"></div>
-    <div id="profileBody"></div>`;
-  document.getElementById('memberPicker').innerHTML=MEMBERS.map(n=>
-    `<div class="mp-chip ${n===name?'active':''}" onclick="selectMember('${n}')">
-      <div class="av" style="background:${avatarColor(n)}">${initial(n)}</div>${n}</div>`).join('');
-  buildProfile(name);
+/* ===== js/page-me.js =====
+   한 사람의 기록. 누구 것이든 볼 수 있고, 내 것이면 고칠 수 있다. */
+const MP = { y: null, ym: null, n: null };
+
+PAGES.me = arg => {
+  const S = stat(), n = DB.members.includes(arg) ? arg : me() || rankYear(S.Y)[0].name;
+  if (MP.n !== n) { MP.n = n; MP.y = null; MP.ym = null; }
+  const y = MP.y || S.Y, pr = person(n), total = totalOf(n), lv = levelOf(total), st = streak(n), stn = standing(n), mine = me() === n;
+  return `<nav class="faces" aria-label="사람 고르기">${DB.members.map(m => `<button class="${m === n ? 'on' : ''}" ${m === n ? 'aria-current="true"' : ''} onclick="go('me','${esc(m)}','replace')">${cap(m, 42)}<b>${esc(m)}</b></button>`).join('')}</nav>
+  <div class="me-top"><span class="me-cap">${cap(n, 92)}</span><div><h1>${esc(n)}</h1>
+    <p>${groupYear(S.Y) ? `${stn.e} 올해 달성률 ${stn.tie ? '공동 ' : ''}${stn.rank}위, ${stn.name}. ${stn.line}` : `${S.Y}년 첫 기록을 기다리고 있어요`}</p></div></div>
+  <section class="sec lv"><header><h2>${lv.name}</h2><button class="lnk" onclick="openLevels('${esc(n)}')">반 편성 기준</button></header>
+    <div class="lvb"><i style="width:${(lv.p * 100).toFixed(1)}%"></i></div><p class="fine">${S.years[0]}년부터 ${comma(total)}일.${lv.next ? ` ${lv.need}일 더 하면 ${lv.next}` : ' 더 올라갈 반이 없어요'}</p></section>
+  ${paceSec(n)}
+  <div class="cols me3"><div>
+    <div id="mcal">${calHtml(n)}</div>
+    ${celebSec(n)}
+    ${sec('모은 타일', badgesHtml(n))}
+  </div>
+  <div class="c-yr"><div id="myr">${yearSec(n, y)}</div></div>
+  <div class="c-ib"><div id="inbody">${inbodyHtml(n)}</div></div></div>
+  <div class="me-act">${mine ? '' : `<button class="lnk" onclick="chooseMe('${esc(n)}')">${me() ? `${josa(n, '으로/로')} 바꾸기` : `제가 ${josa(n, '이에요/예요')}`}</button>`}</div>`;
+};
+PAGES['me:after'] = () => { poolGo(); const on = document.querySelector('.faces .on'); if (on) { const b = on.parentElement; b.scrollLeft = on.offsetLeft - b.clientWidth / 2 + on.offsetWidth / 2; } };
+
+/* ---------- 올해 페이스와 내 레인 ---------- */
+function paceSec(n) {
+  const S = stat(), p = pace(n), [big, small] = paceWords(p), st = streak(n), ly = S.years.includes(S.Y - 1) ? countIn(n, S.Y - 1 + '-01-01', S.Y - 1 + S.T.slice(4)) : null;
+  const x = v => clamp(v, 0, 1).toFixed(4), over = p.target && !p.need;
+  const lane = p.target ? `<div class="pool one${POOL_RAN || REDUCED ? '' : ' start'}" id="pool"><div class="pool-cap"><span class="pc-now" style="--x:${x(p.exp)}">오늘 <b class="num">${p.exp < 1 ? Math.min(99, Math.round(p.exp * 100)) : 100}%</b></span><span class="pc-goal">목표 ${p.target}</span></div>
+    <div class="pool-in"><div class="water" aria-hidden="true"><div class="ripple"></div><i class="pline" style="--x:${x(p.exp)}"></i></div><div class="ln${p.did ? ' did' : ''}"><span class="ln-n num">${p.done}</span><span class="ln-w"><span class="sw" style="--x:${x(p.rate)};--c:${capColor(n)}">${swimmer(p.did)}</span></span><span class="ln-b">${over ? `<b class="num">+${p.extra}</b>` : `<i class="num">-${p.need}</i>`}</span></div></div></div>` : '';
+  return `<section class="sec"><header><h2>올해 페이스</h2>${p.target ? `<span class="pill t-${p.grade}"><span class="dot ${p.grade}"></span>${over ? '목표 완주' : GRADE[p.grade]}</span>` : ''}</header><p class="big">${big}</p><p class="lead">${small}${p.need && p.rest >= 0 && p.left <= 45 && p.next ? ` 매일 하면 ${p.next.days}일 뒤 ${GRADE[p.next.to]}이에요.` : ''}</p></section>${lane}
+  <section class="sec tight"><dl class="trio four"><div><dt>올해</dt><dd><b class="num">${p.done}</b>일${ly != null ? `<small>작년 이맘때 ${ly}</small>` : ''}</dd></div>
+    <div><dt>${monthName(S.YM)}</dt><dd><b class="num">${person(n).ym[S.YM] || 0}</b>일<small>전달 ${person(n).ym[addMonth(S.YM, -1)] || 0}일</small></dd></div>
+    <div><dt>지금 연속</dt><dd><b class="num">${st.cur}</b>일<small>${st.cur ? '' : st.last ? agoText(st.last) : ''}</small></dd></div>
+    <div><dt>최장 연속</dt><dd><b class="num">${st.best}</b>일<small>${st.bestFrom ? `${st.bestFrom.slice(2, 4)}년 ${+st.bestFrom.slice(5, 7)}월` : ''}</small></dd></div></dl></section>`;
 }
-function selectMember(n){S.selMember=n;profCalYM=null;renderPage('me');}
 
-function buildProfile(name){
-  const st=streakInfo(name);
-  const year=S.selMonth.slice(0,4);
-  const dates=[...activeDates(name)].sort();
-  const cumulYear=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[name]||0),0);
-  const target=S.stats.target[name]||0;
-  const rate=target?(cumulYear/target*100):0;
-  const totalAll=dates.length;
-  const lv=levelInfo(totalAll);
-  const proj=(year===String(NOW.getFullYear()))?projectYearEnd(cumulYear):null;
+/* ---------- 달력 ---------- */
+function calHtml(n) {
+  const S = stat(), ym = MP.ym || S.YM, lead = (dowOf(ym + '-01') + 6) % 7, N = daysIn(ym); let h = '', c = 0;
+  for (let i = 0; i < lead; i++) h += '<i></i>';
+  for (let d = 1; d <= N; d++) {
+    const k = ym + '-' + p2(d), sp = DB.days[k] && DB.days[k][n]; if (sp) c++;
+    h += k > S.T ? `<span class="fu"><em class="num">${d}</em></span>` : `<button class="${sp ? 'on' : ''}${k === S.T ? ' td' : ''}" onclick="openDay('${k}','${esc(n)}')" aria-label="${mdText(k)} ${sp ? esc(sp.join(', ')) : '기록 없음'}"><em class="num">${d}</em>${sp ? `<span>${sp.slice(0, 2).map(emo).join('')}</span>` : ''}</button>`;
+  }
+  const prev = addMonth(ym, -1), pc = person(n).ym[prev] || 0, cur = ym === S.YM;
+  return sec('달력', `<div class="cal"><div class="cal-h">${[1, 2, 3, 4, 5, 6, 0].map(i => `<b class="${i === 0 ? 'su' : ''}">${DOW[i]}</b>`).join('')}</div><div class="cal-g">${h}</div></div>
+    <p class="fine">${monthName(ym)}에 ${c}일 했어요.${prev >= ymOf(S.first) && !cur ? ` 전달보다 ${c === pc ? '많지도 적지도 않아요' : `${Math.abs(c - pc)}일 ${c > pc ? '많아요' : '적어요'}`}.` : ''} 날짜를 누르면 그날 기록이 나와요.</p>`,
+    { side: stepper(`${ym.slice(0, 4)}년 ${monthName(ym)}`, prev >= ymOf(S.first) ? prev : null, ym < S.YM ? addMonth(ym, 1) : null, 'calGo') });
+}
+function calGo(ym) { MP.ym = ym; $('mcal').innerHTML = calHtml(MP.n); }
 
-  // 종목 구성
-  const sportCount={};
-  for(const e of S.raw)if(e.data[name])for(const s of e.data[name]){const k=normSport(s);if(!k)continue;sportCount[k]=(sportCount[k]||0)+1;}
-  const sportSorted=Object.entries(sportCount).sort((a,b)=>b[1]-a[1]);
-  const favSport=sportSorted[0]?sportSorted[0][0]:'—';
+/* 하루를 눌렀을 때 */
+function openDay(d, n) {
+  const w = whoOn(d), mine = n && me() === n, raw = n && DB.cells[d] && DB.cells[d][n];
+  openSheet(`<h2>${mdText(d)} ${DOW[dowOf(d)]}요일</h2>
+    ${n ? `<div class="day-me">${cap(n, 48, !!raw)}<div><b>${esc(n)}</b><p>${raw ? DB.days[d][n].map(k => `${emo(k)} ${esc(k)}`).join(', ') + (raw !== DB.days[d][n].join(', ') ? `<small>적힌 그대로는 ${esc(raw)}</small>` : '') : '기록이 없어요'}</p></div></div>` : ''}
+    ${mine ? `<div class="btns"><button class="btn" onclick="openEdit('${d}')">${icon(raw ? 'edit' : 'plus', 19)}${raw ? '고치기' : '기록 넣기'}</button></div>` : ''}
+    <h3>${n ? '이날 함께 한 사람' : '이날 운동한 사람'}</h3>${w.filter(x => x !== n).length ? `<ul class="day-w">${w.filter(x => x !== n).map(x => `<li>${who(x, 28)}<span>${DB.days[d][x].map(k => emo(k) + ' ' + esc(k)).join(', ')}</span></li>`).join('')}</ul>` : '<p class="empty">아무도 없었어요</p>'}`);
+}
 
-  // 요일 패턴
-  const wd=[0,0,0,0,0,0,0];
-  for(const e of S.raw)if(e.data[name])wd[new Date(e.date).getDay()]++;
-  const bestWd=wd.indexOf(Math.max(...wd));
+/* ---------- 해를 골라 보는 자리 ---------- */
+function yearSec(n, y) {
+  const S = stat(), p = person(n), mo = yy => { const a = []; for (let m = 1; m <= 12; m++) a.push(p.ym[yy + '-' + p2(m)] || 0); return a; };
+  const sp = Object.entries(p.spy[y] || {}).sort((a, b) => b[1] - a[1]), tot = p.y[y] || 0, pc = pace(n, y), wd = p.dowy[y] || [0, 0, 0, 0, 0, 0, 0], tg = together(n, y), py = S.years.includes(y - 1);
+  const wTop = wd.indexOf(Math.max(...wd));
+  return sec(`${y}년`, !tot ? '<p class="empty">이 해에는 기록이 없어요</p>' : `<p class="lead">${tot}일 했어요.${pc.target ? (pc.done >= pc.target ? ` 목표 ${pc.target}일을 ${mdText(pc.finish)}에 채웠어요.` : pc.cur ? '' : ` 목표 ${pc.target}일의 ${Math.round(pc.rate * 100)}%였어요.`) : ''}</p>
+    ${monthBars(y, mo(y), py ? mo(y - 1) : null)}
+    <h3>한 해 지도</h3>${yearMap(y, d => didOn(n, d) ? 3 : 0, d => `${mdText(d)} ${DOW[dowOf(d)]}요일\n${didOn(n, d) ? DB.days[d][n].join(', ') : '쉼'}`)}
+    <h3>종목</h3>${sportBars(sp.slice(0, 7))}${sp.length > 7 ? `<p class="fine">그 밖에 ${sp.slice(7).map(([k, v]) => `${esc(k)} ${v}`).join(', ')}</p>` : ''}
+    <h3>요일</h3>${dowBars(wd)}
+    ${tg[0] && tg[0].same ? `<h3>운동 짝</h3><ul class="prs">${tg.slice(0, 3).filter(t => t.same).map(t => `<li><button onclick="go('rank','vs.${n}.${t.name}')">${cap(t.name, 34, true)}<b>${esc(t.name)}</b><small>같은 날 ${t.days}일</small><span class="num">${t.same}</span></button></li>`).join('')}</ul><p class="fine">숫자는 같은 날 같은 종목을 한 날이에요.</p>` : ''}
+    <div class="btns"><button class="btn ghost" onclick="openStory('${esc(n)}',${y})">${icon('image', 19)}이미지로 저장</button>${y < S.Y || inSeason() ? `<button class="btn ghost" onclick="openWrap(${y},'${esc(n)}')">${y}년 결산</button>` : ''}</div>`,
+    { side: stepper(y + '년', y > S.years[0] ? y - 1 : null, y < S.Y ? y + 1 : null, 'meYear') });
+}
+function meYear(y) { MP.y = +y; $('myr').innerHTML = yearSec(MP.n, MP.y); }
 
-  // 종목별 순위 1위 횟수(장인 배지)
-  let masteryCount=0;
-  const allSports=sportMapFor(S.raw);
-  for(const[sp,{per}]of Object.entries(allSports)){const top=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];if(top&&top[0]===name)masteryCount++;}
+function celebSec(n) { const a = newsAll().filter(x => x.n === n).slice(0, 4); return a.length ? sec('요즘', `<ul class="news">${a.map(x => `<li><div class="nw"><span class="grp">${icon({ goal: 'flag', level: 'star', near: 'star', streak: 'today', back: 'today', first: 'plus', pass: 'swap', lead: 'rank' }[x.k] || 'star', 19)}</span><span><b>${esc(x.t)}</b><small>${x.s ? `<span>${esc(x.s)}</span>` : ''}${x.d ? `<i>${agoText(x.d)}</i>` : ''}</small></span></div></li>`).join('')}</ul>`) : ''; }
 
-  // 페이스 판정 + 다음 색까지 필요 일수
-  const paceG=paceGrade(target?cumulYear/target:0);
-  const nx=daysToNextGrade(cumulYear, target);
-
-  // 배지
-  const achvs=[
-    {on:st.longest>=7,e:'🔥',t:'일주일 연속',s:'최장 7일+'},
-    {on:st.longest>=14,e:'⚡',t:'2주 연속',s:'최장 14일+'},
-    {on:totalAll>=50,e:'💪',t:'50회 달성',s:'누적 50회'},
-    {on:totalAll>=100,e:'🏆',t:'100회 클럽',s:'누적 100회'},
-    {on:rate>=parseFloat(yearPct),e:'🎯',t:'페이스 유지',s:'목표 페이스 이상'},
-    {on:masteryCount>=1,e:'🏅',t:'종목 장인',s:`${masteryCount}개 종목 1위`},
-    {on:Object.keys(sportCount).length>=4,e:'🌈',t:'올라운더',s:'4종목+ 경험'},
-    {on:st.current>=3,e:'✨',t:'현재 연속중',s:`${st.current}일 진행`},
+/* ---------- 타일(배지) ----------
+   수영장 바닥의 수심 표시 타일에서 따왔다. 채운 것은 진하게, 아직인 것은 얼마나 왔는지 보여 준다 */
+function badges(n) {
+  const S = stat(), p = person(n), st = streak(n), total = p.dates.length, kinds = Object.keys(p.sp).length;
+  const bestM = Math.max(0, ...Object.values(p.ym)), bestY = Math.max(0, ...Object.values(p.y));
+  const goals = S.years.filter(y => { const c = pace(n, y); return hasOwnTarget(n, y) && c.done >= c.target; });
+  const ms = masters(null).filter(m => m.top.some(t => t.name === n)).map(m => m.k);
+  const full = Math.max(0, ...S.years.map(y => Object.keys(p.ym).filter(m => m.startsWith(y)).length));
+  const tri = Object.keys(p.ym).sort().find(ym => { const s = new Set(); p.dates.forEach(d => { if (ymOf(d) === ym) DB.days[d][n].forEach(k => s.add(k)); }); return s.has('수영') && s.has('자전거') && s.has('러닝'); });
+  const on = md => p.dates.filter(d => d.slice(5) === md).map(yOf);
+  const ny = on('01-01'), xm = on('12-25');
+  const B = (t, l, got, s) => ({ t, l, got, s });
+  return [
+    B('7', '일주일 연속', st.best >= 7, `최장 ${st.best}일`), B('14', '2주 연속', st.best >= 14, `최장 ${st.best}일`),
+    B('20', '한 달 20일', bestM >= 20, `최고 ${bestM}일`), B('100', '한 해 100일', bestY >= 100, `최고 ${bestY}일`),
+    B('완주', '목표 완주', goals.length > 0, goals.length ? goals.join(', ') : '아직이에요'), B('300', '통산 300일', total >= 300, `${total}일`),
+    B('8', '여덟 종목', kinds >= 8, `${kinds}가지`), B('장인', '종목 장인', ms.length > 0, ms.length ? ms[0] + (ms.length > 1 ? ` 등 ${ms.length}가지` : '') : '아직이에요'),
+    B('12', '열두 달 개근', full >= 12, full >= 12 ? '빠진 달 없음' : `최고 ${full}달`), B('3종', '셀프 철인', !!tri, tri ? `${tri.slice(2, 4)}년 ${+tri.slice(5)}월` : '수영, 자전거, 러닝을 한 달에'),
+    B('1.1', '새해 첫날', ny.length > 0, ny.length ? ny.join(', ') : '1월 1일에 운동'), B('12.25', '크리스마스', xm.length > 0, xm.length ? xm.join(', ') : '12월 25일에 운동'),
   ];
-
-  // 스토리 카드 렌더링에 쓸 데이터 스냅샷 (다운로드 버튼이 참조)
-  S.storyData={
-    name, year, cumulYear, target, rate, totalAll,
-    curStreak:st.current, longestStreak:st.longest,
-    favSport, masteryCount,
-    sportTop:sportSorted.slice(0,5),
-    bestWd:DOW_KR[bestWd],
-    paceLevel:paceG.level, nx,
-    badgesOn:achvs.filter(a=>a.on),
-    monthsTogether:monthsTogether(),
-    legacyCount:(S.legacy.perMember[name]||0),
-    lvTitle:`Lv.${lv.lv} ${lv.title}`, lvEmoji:lv.e,
-    lvNext: lv.next ? {e:lv.next.e, title:lv.next.title, need:lv.need} : null,
-    rankAnimal:(typeof raceRankOf==='function')?raceRankOf(name):null,
-  };
-
-  document.getElementById('profileBody').innerHTML=`
-    <div class="card mb14">
-      <div class="profile-hero">
-        <div class="big-av" style="background:${avatarColor(name)}">${initial(name)}</div>
-        <div class="info">
-          <h2>${name} <span class="lv-badge" onclick="openLevelGuide()" title="레벨 기준 보기">${lv.e} Lv.${lv.lv} ${lv.title} <span style="opacity:.65;font-size:10px">ⓘ</span></span> ${rankAnimalChip(name)}</h2>
-          <div class="meta">${year}년 누적 <b>${cumulYear}일</b> · 목표 ${target}일 · 달성률 <b>${rate.toFixed(1)}%</b>${proj!==null?` · 🧭 연말 예상 ~${proj}일`:''}</div>
-          <div class="meta" style="margin-top:2px">가장 좋아하는 운동: <b>${favSport}</b> · <b>25.01~</b> 누적 ${totalAll}회${(S.legacy.perMember[name]||0)?` <span style="color:var(--muted)">(이전 기록 ${S.legacy.perMember[name]}회 별도)</span>`:''}</div>
-        </div>
-        <button class="story-btn" onclick="openStoryPreview()" title="인스타 스토리용 9:16 이미지 미리보기 후 저장">
-          <span style="font-size:15px">📸</span> 스토리 이미지 저장
-        </button>
-      </div>
-      <div class="mini-stats">
-        <div class="mini-stat"><div class="v" style="color:${st.current>0?'var(--red)':'var(--muted)'}">${st.current>0?'🔥':'❄️'}${st.current}</div><div class="l">현재 연속</div></div>
-        <div class="mini-stat"><div class="v" style="color:var(--amber)">${st.longest}</div><div class="l">최장 연속</div></div>
-        <div class="mini-stat"><div class="v" style="color:var(--green)">${cumulYear}</div><div class="l">${year} 누적</div></div>
-        <div class="mini-stat"><div class="v" style="color:var(--purple)">${masteryCount}</div><div class="l">종목 장인 🏅</div></div>
-      </div>
-      <div class="xp-wrap">
-        <div class="xp-head">
-          <span style="cursor:pointer" onclick="openLevelGuide()" title="레벨 기준 보기">${lv.e} <b>Lv.${lv.lv} ${lv.title}</b> <span style="opacity:.55;font-size:10px">ⓘ</span></span>
-          <span>${lv.next?`다음 레벨 ${lv.next.e} ${lv.next.title}까지 <b>${lv.need}회</b>`:'최고 레벨 달성 👑'}</span>
-        </div>
-        <div class="xp-bar"><div class="xp-fill" style="width:${Math.round(lv.progress*100)}%"></div></div>
-      </div>
-      ${buildPaceNudge(paceG, nx, target)}
-      ${(S.legacy.perMember[name]||0) ? `<div style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center">
-        📎 이전 기록(24년 이전) <b style="color:var(--text2)">${S.legacy.perMember[name]}회</b> — 지금 지표는 모두 <b style="color:var(--text2)">25.01~</b> 기준이에요</div>` : ''}
-    </div>
-
-    <div class="g2 mb14">
-      <div class="card">
-        <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--accent)"></span>종목 구성</div></div>
-        <div class="chart-box h260"><canvas id="profileDonut"></canvas></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--blue)"></span>요일별 패턴</div><span class="card-sub">25.01~ 전체</span></div>
-        <div class="weekday-grid">
-          ${DOW_KR.map((d,i)=>`<div class="wd-cell ${i===bestWd?'best':''}"><div class="d">${d}</div><div class="v">${wd[i]}</div></div>`).join('')}
-        </div>
-        <div style="font-size:12px;color:var(--text2);margin:12px 0 16px;text-align:center">
-          가장 부지런한 요일은 <b style="color:var(--accent)">${DOW_KR[bestWd]}요일</b> 💪
-        </div>
-        <div style="border-top:1px solid var(--border);padding-top:14px">
-          <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:8px">📈 월별 운동 추이</div>
-          <div class="chart-box" style="height:150px"><canvas id="profileTrend"></canvas></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card mb14">
-      <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--gold)"></span>🏆 달성 배지</div>
-        <span class="card-sub">${achvs.filter(a=>a.on).length}/${achvs.length} 획득</span></div>
-      <div class="badge-row">
-        ${achvs.map(a=>`<div class="achv ${a.on?'on':'off'}"><span class="e">${a.e}</span><div class="t"><b>${a.t}</b><span>${a.s}</span></div></div>`).join('')}
-      </div>
-    </div>
-
-    <div id="myCeleb"></div>
-
-    <div class="card mb14" id="inbodyCard"></div>
-
-    <div class="g2 mb14">
-      <div class="card">
-        <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--purple)"></span>🗓️ 운동 달력</div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <button class="icon-btn" style="width:28px;height:28px;font-size:13px" onclick="profCalMove(-1)">‹</button>
-            <span class="card-sub" id="profCalLabel" style="min-width:74px;text-align:center"></span>
-            <button class="icon-btn" style="width:28px;height:28px;font-size:13px" onclick="profCalMove(1)">›</button>
-          </div>
-        </div>
-        <div id="profileCal"></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--accent)"></span>🕒 최근 운동</div>
-          <span class="card-sub">${name}님 · 최근 활동순</span></div>
-        <div class="feed" id="profileRecent" style="max-height:380px"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--cyan)"></span>${year}년 출석 히트맵</div></div>
-      <div id="profileHeat" style="overflow-x:auto"></div>
-    </div>`;
-
-  buildProfileDonut(name, sportSorted);
-  buildProfileTrend(name);
-  buildProfileRecent(name);
-  buildProfileCal(name);
-  buildProfileHeat(name);
-  buildInbody(name);
-  renderMyCelebrations('myCeleb', name);
+}
+function badgesHtml(n) {
+  const b = badges(n), c = b.filter(x => x.got).length;
+  return `<p class="lead">열두 장 가운데 ${c}장을 모았어요.</p><ul class="tiles">${b.map(x => `<li class="${x.got ? 'on' : ''}"><span class="${/^[\d.]+$/.test(x.t) ? 'num' : 'ko'}">${x.t}</span><b>${x.l}</b><small>${esc(x.s)}</small></li>`).join('')}</ul>`;
 }
 
-// 개인 프로필 — 다음 색 등급까지 안내 카드
-function buildPaceNudge(paceG, nx, target){
-  if(!target){
-    return `<div class="pace-nudge keep"><span class="pn-emoji">🎯</span>
-      <span class="pn-text">아직 목표가 설정되지 않았어요. 목표를 정하면 페이스 안내를 볼 수 있어요.</span></div>`;
-  }
-  if(!nx || paceG.level==='green'){
-    return `<div class="pace-nudge keep"><span class="pn-emoji">🟢</span>
-      <span class="pn-text"><b>초록불</b> — 목표 페이스를 유지하고 있어요! 이대로만 꾸준히 💪</span></div>`;
-  }
-  const curColor = paceG.level==='amber' ? '노란불' : '빨간불';
-  const curEmoji = paceG.level==='amber' ? '🟡' : '🔴';
-  const nextColor = nx.toColor==='green' ? '초록불' : '노란불';
-  const nextVar   = nx.toColor==='green' ? 'var(--green)' : 'var(--amber)';
-  const nextEmoji = nx.toColor==='green' ? '🟢' : '🟡';
-  const cls = nx.toColor==='green' ? 'to-green' : 'to-amber';
-  if(nx.unreachable){
-    return `<div class="pace-nudge to-amber"><span class="pn-emoji">${curEmoji}</span>
-      <span class="pn-text">지금은 <b>${curColor}</b>이에요. 아쉽지만 올해 남은 <b>${nx.daysLeft}일</b> 동안 매일 운동해도
-      ${nextColor} 도달은 어려워요. 그래도 오늘 한 번이 내년의 나를 만듭니다 💪</span></div>`;
-  }
-  return `<div class="pace-nudge ${cls}"><span class="pn-emoji">${curEmoji}</span>
-    <span class="pn-text">지금은 <b>${curColor}</b>이에요. 오늘부터 <b>매일 운동하면 ${nx.need}일째</b>에
-    <b style="color:${nextVar}">${nextColor}</b>로 바뀌어요 ${nextEmoji}
-    <span style="color:var(--muted);font-size:11px">(하루 1회 · 색 기준이 매일 조금씩 오르는 것까지 반영)</span></span></div>`;
+/* ---------- 반 편성 ---------- */
+function openLevels(n) {
+  const T = totalOf(n), by = {}; DB.members.forEach(m => { const l = levelOf(totalOf(m)).lv; (by[l] = by[l] || []).push(m); });
+  openSheet(`<h2>반 편성 기준</h2><p class="lead">${stat().years[0]}년부터 운동한 날을 모두 더해 정해요. 하루에 여러 종목을 해도 하루로 세요.</p>
+    <ol class="lvs">${LEVELS.map(([min, name], i) => { const cur = levelOf(T).lv === i + 1; return `<li class="${cur ? 'on' : T >= min ? 'ok' : ''}"><span class="num">${comma(min)}</span><div><b>${name}</b>${(by[i + 1] || []).length ? `<div class="lvm">${by[i + 1].sort((a, b) => totalOf(b) - totalOf(a)).map(m => `<button onclick="go('me','${esc(m)}')">${cap(m, 22, true)}${esc(m)} <i class="num">${totalOf(m)}</i></button>`).join('')}</div>` : ''}</div></li>`; }).reverse().join('')}</ol>`);
 }
-
-// 개인 월별 운동 추이
-function buildProfileTrend(name){
-  const f=chartFont();
-  const months=Object.keys(S.monthly).sort().filter(mo=>mo<=nowYM);
-  const data=months.map(mo=>S.monthly[mo]?.[name]||0);
-  CHARTS.profTrend=new Chart(document.getElementById('profileTrend'),{type:'line',
-    data:{labels:months.map(mo=>mo.slice(2)),datasets:[{data,borderColor:avatarColor(name),
-      backgroundColor:'transparent',borderWidth:2.5,pointRadius:0,tension:.35,fill:false}]},
-    options:{responsive:true,maintainAspectRatio:false,
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}일`}}},
-      scales:{x:{ticks:{color:f.muted,font:{size:9},maxRotation:0,autoSkip:true,maxTicksLimit:8},grid:{display:false}},
-        y:{ticks:{color:f.muted,font:{size:9}},grid:{color:f.grid},beginAtZero:true}}}});
-}
-
-// 개인 운동 달력 (월별, 운동한 날에 이모지)
-let profCalYM = null;
-function buildProfileCal(name){
-  const dates=[...activeDates(name)].sort();
-  if(!profCalYM){profCalYM = dates.length?dates[dates.length-1].slice(0,7):nowYM;}
-  renderProfileCal(name);
-}
-function profCalMove(delta){
-  const [y,m]=profCalYM.split('-').map(Number);
-  const d=new Date(y,m-1+delta,1);
-  const cand=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-  if(cand>nowYM) return; // 미래는 막음
-  profCalYM=cand;
-  renderProfileCal(S.selMember);
-}
-function renderProfileCal(name){
-  const ym=profCalYM, [y,mo]=ym.split('-').map(Number);
-  document.getElementById('profCalLabel').textContent=`${y}년 ${mo}월`;
-  const dayMap={};
-  for(const e of S.raw){if(!e.date.startsWith(ym)||!e.data[name])continue;
-    dayMap[e.date]=e.data[name].map(normSport).filter(Boolean);}
-  const days=new Date(y,mo,0).getDate();
-  const first=new Date(y,mo-1,1).getDay();
-  let cells='';
-  for(let i=0;i<first;i++)cells+=`<div class="cal-cell empty"></div>`;
-  for(let d=1;d<=days;d++){
-    const key=`${ym}-${String(d).padStart(2,'0')}`;
-    const sports=dayMap[key];
-    const isToday=key===TODAY;
-    const dow=(first+d-1)%7;
-    const dcol=dow===0?'var(--red)':dow===6?'var(--blue)':'var(--text2)';
-    if(sports&&sports.length){
-      const emos=[...new Set(sports.map(sportEmoji))].slice(0,3).join('');
-      const title=sports.join(', ');
-      cells+=`<div class="cal-cell on${isToday?' today':''}" title="${key} · ${title}">
-        <span class="cd" style="color:${dcol}">${d}</span><span class="ce">${emos}</span></div>`;
-    }else{
-      cells+=`<div class="cal-cell${isToday?' today':''}"><span class="cd" style="color:${dcol}">${d}</span></div>`;
-    }
-  }
-  const cnt=Object.keys(dayMap).length;
-  document.getElementById('profileCal').innerHTML=`
-    <div class="cal-dow">${DOW_KR.map((d,i)=>`<span style="color:${i===0?'var(--red)':i===6?'var(--blue)':'var(--muted)'}">${d}</span>`).join('')}</div>
-    <div class="cal-grid">${cells}</div>
-    <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px">이 달 <b style="color:var(--accent)">${cnt}일</b> 운동 💪</div>`;
-}
-
-// 개인 최근 운동 리스트
-function buildProfileRecent(name){
-  const list=[...S.raw].reverse().filter(e=>e.data[name]).slice(0,30);
-  if(!list.length){document.getElementById('profileRecent').innerHTML=`<div class="empty-hint"><span class="ic">🗓️</span>아직 운동 기록이 없어요</div>`;return;}
-  document.getElementById('profileRecent').innerHTML=list.map(e=>{
-    const dd=new Date(e.date);
-    const label=`${dd.getMonth()+1}/${dd.getDate()} (${DOW_KR[dd.getDay()]})`;
-    const tags=e.data[name].map(normSport).filter(Boolean).map(s=>`<span class="tag">${sportEmoji(s)} ${s}</span>`).join('');
-    return `<div class="feed-item">
-      <div class="av" style="background:${avatarColor(name)}">${initial(name)}</div>
-      <span class="nm" style="min-width:62px;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px;font-weight:600">${label}</span>
-      <span class="sp">${tags}</span></div>`;
-  }).join('');
-}
-
-function buildProfileDonut(name, sportSorted){
-  const f=chartFont();
-  const top=sportSorted.slice(0,7);
-  const rest=sportSorted.slice(7).reduce((s,[,c])=>s+c,0);
-  const labels=top.map(s=>s[0]).concat(rest?['기타']:[]);
-  const data=top.map(s=>s[1]).concat(rest?[rest]:[]);
-  if(!data.length){document.getElementById('profileDonut').parentElement.innerHTML=`<div class="empty-hint"><span class="ic">🏃</span>운동 기록이 아직 없어요</div>`;return;}
-  CHARTS.donut=new Chart(document.getElementById('profileDonut'),{type:'doughnut',
-    data:{labels,datasets:[{data,backgroundColor:labels.map((_,i)=>SPORT_COLORS[i%10]),borderWidth:2,borderColor:getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()}]},
-    options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
-      plugins:{legend:{position:'right',labels:{color:f.text,font:{size:11},boxWidth:10,padding:7}},
-        tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}회`}},
-        datalabels:{display:true,color:'#fff',font:{size:10,weight:'700'},formatter:(v,c)=>{const t=c.dataset.data.reduce((a,b)=>a+b,0);const p=v/t*100;return p>=8?Math.round(p)+'%':'';}}}}});
-}
-
-function buildProfileHeat(name){
-  const year=S.selMonth.slice(0,4),isCur=year===String(NOW.getFullYear());
-  const endDate=isCur?TODAY:`${year}-12-31`,start=new Date(year,0,1);
-  const set=new Set([...activeDates(name)].filter(d=>d.startsWith(year)));
-  const startDow=start.getDay();
-  const totalDays=isCur?Math.floor((NOW-start)/86400000)+1:(new Date(year,11,31)-start)/86400000+1;
-  const cs=13,gap=3,weeks=Math.ceil((startDow+Math.ceil(totalDays))/7);
-  let cols=Array.from({length:weeks},()=>[]),di=0;
-  for(let cell=0;cell<weeks*7;cell++){const w=Math.floor(cell/7);
-    if(cell<startDow||di>=totalDays){cols[w].push(null);continue;}
-    const date=new Date(start.getTime()+di*86400000);
-    const ds=`${year}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-    cols[w].push({ds,on:set.has(ds)});di++;}
-  const monthLabels=Array(weeks).fill('');let lm=-1;
-  for(let w=0;w<weeks;w++){const fc=cols[w].find(c=>c);if(fc){const mo=parseInt(fc.ds.slice(5,7));if(mo!==lm){monthLabels[w]=mo+'월';lm=mo;}}}
-  let html=`<div style="display:flex;gap:0"><div style="display:flex;flex-direction:column;gap:${gap}px;margin-right:4px;margin-top:18px">`;
-  DOW_KR.forEach(d=>html+=`<div style="height:${cs}px;line-height:${cs}px;font-size:9px;color:var(--muted);text-align:right">${d}</div>`);
-  html+=`</div><div><div style="display:flex;gap:${gap}px;margin-bottom:3px">`;
-  for(let w=0;w<weeks;w++)html+=`<div style="width:${cs}px;font-size:9px;color:var(--muted);white-space:nowrap;overflow:visible">${monthLabels[w]}</div>`;
-  html+=`</div>`;
-  for(let d=0;d<7;d++){html+=`<div style="display:flex;gap:${gap}px;margin-bottom:${gap}px">`;
-    for(let w=0;w<weeks;w++){const c=cols[w][d];if(!c){html+=`<div style="width:${cs}px;height:${cs}px;opacity:0"></div>`;continue;}
-      html+=`<div class="hm-cell ${c.on?'lv3':''}" style="width:${cs}px;height:${cs}px" title="${c.ds}: ${c.on?'운동 ✓':'휴식'}"></div>`;}
-    html+=`</div>`;}
-  html+=`</div></div><div class="hm-legend"><div class="hm-cell"></div> 휴식 <div class="hm-cell lv3"></div> 운동</div>`;
-  document.getElementById('profileHeat').innerHTML=html;
-}
-
