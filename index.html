@@ -1,76 +1,80 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F1F7F8">
-<meta name="robots" content="noindex, nofollow">
-<meta name="description" content="2023년부터 다 같이 쌓은 운동 기록">
-<meta property="og:title" content="오운완">
-<meta property="og:description" content="오늘 누가 했는지, 나는 어디쯤인지">
-<meta property="og:image" content="https://hyun6500.github.io/workout/img/og.png">
-<title>오운완</title>
-<!-- 화면 뼈대만 여기 있고 나머지는 css/ 와 js/ 에 있다 -->
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="img/icon-180.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-title" content="오운완">
-<link rel="preconnect" href="https://script.google.com">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preload" href="fonts/ow-num.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="css/style.css?v=4.0.5">
-<script>try{var t=JSON.parse(localStorage.getItem('ounwan.theme'));document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme='light'}</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오운완 — 우리들의 운동 기록</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
-<header id="top">
-  <button class="logo" onclick="go('today')" aria-label="오운완, 첫 화면으로">오운완<i></i></button>
-  <nav class="nav" aria-label="화면">
-    <button data-go="today" onclick="go('today')">오늘</button>
-    <button data-go="rank" onclick="go('rank')">순위</button>
-    <button data-go="us" onclick="go('us')">우리</button>
-    <button data-go="me" onclick="go('me')">나</button>
-  </nav>
-  <button class="icb" id="themeBtn" onclick="flipTheme()" aria-label="화면 밝기"></button>
+<header>
+  <div class="brand">
+    <div class="mark"><span>💪</span> <span class="o">오운완</span></div>
+    <div class="tag">우리들의 운동 기록</div>
+  </div>
+  <div class="ticker-wrap"><div class="ticker-track" id="tickerTrack"></div></div>
+  <div class="header-actions">
+    <button class="icon-btn search-btn" title="빠른 검색 (Ctrl+K)" onclick="openCmdk()">🔍<span class="kbd-hint">⌘K</span></button>
+    <button class="icon-btn" id="themeBtn" title="라이트/다크 전환" onclick="toggleTheme()">🌙</button>
+    <button class="icon-btn" id="refreshBtn" title="새로고침" onclick="init()">🔄</button>
+  </div>
 </header>
 
-<main id="main"></main>
-<footer id="stamp"></footer>
-
-<nav id="bar" aria-label="화면">
-  <button data-go="today" onclick="go('today')"><span data-ic="today"></span>오늘</button>
-  <button data-go="rank" onclick="go('rank')"><span data-ic="rank"></span>순위</button>
-  <button data-go="us" onclick="go('us')"><span data-ic="us"></span>우리</button>
-  <button data-go="me" onclick="go('me')"><span data-ic="me"></span>나</button>
+<nav class="tabnav" id="tabnav">
+  <button class="tab active" data-page="home" onclick="goPage('home')"><span class="ic">🏠</span> 홈</button>
+  <button class="tab" data-page="rank" onclick="goPage('rank')"><span class="ic">🏆</span> 랭킹·챌린지</button>
+  <button class="tab" data-page="data" onclick="goPage('data')"><span class="ic">📊</span> 데이터·분석</button>
+  <button class="tab" data-page="vs"   onclick="goPage('vs')"><span class="ic">⚔️</span> VS 비교</button>
+  <button class="tab" data-page="me"   onclick="goPage('me')"><span class="ic">👤</span> 개인 기록</button>
 </nav>
 
-<div id="sheet" hidden><div id="sheetBody" class="sheet-body" role="dialog" aria-modal="true"></div></div>
-<div id="wrap" hidden role="dialog" aria-modal="true" aria-label="결산"></div>
-<div id="tip" role="tooltip" hidden></div>
-<div id="toast" role="status"></div>
+<div class="container">
+  <div id="app"><div class="loading"><div class="spin"></div><h3 style="font-size:15px;color:var(--text)">데이터 불러오는 중…</h3></div></div>
+</div>
 
-<!-- 차례가 곧 의존 관계다. 모듈이 아니라 전역을 함께 쓴다.
-     ?v= 는 판을 올릴 때 config.js 의 APP_VERSION 과 함께 바꾼다. 그래야 휴대폰에 남은 옛 파일과 섞이지 않는다 -->
-<script src="js/config.js?v=4.0.5"></script>
-<script src="js/core.js?v=4.0.5"></script>
-<script src="js/sports.js?v=4.0.5"></script>
-<script src="js/stats.js?v=4.0.5"></script>
-<script src="js/ui.js?v=4.0.5"></script>
-<script src="js/chart.js?v=4.0.5"></script>
-<script src="js/pool.js?v=4.0.5"></script>
-<script src="js/news.js?v=4.0.5"></script>
-<script src="js/report.js?v=4.0.5"></script>
-<script src="js/record.js?v=4.0.5"></script>
-<script src="js/inbody.js?v=4.0.5"></script>
-<script src="js/page-today.js?v=4.0.5"></script>
-<script src="js/page-rank.js?v=4.0.5"></script>
-<script src="js/page-us.js?v=4.0.5"></script>
-<script src="js/page-me.js?v=4.0.5"></script>
-<script src="js/awards.js?v=4.0.5"></script>
-<script src="js/story.js?v=4.0.5"></script>
-<script src="js/wrap.js?v=4.0.5"></script>
-<script src="js/cheer.js?v=4.0.5"></script>
-<script src="js/main.js?v=4.0.5"></script>
+<nav class="bottomnav" id="bottomnav">
+  <button class="bn-item active" data-page="home" onclick="goPage('home')"><span class="ic">🏠</span><span class="lb">홈</span></button>
+  <button class="bn-item" data-page="rank" onclick="goPage('rank')"><span class="ic">🏆</span><span class="lb">랭킹</span></button>
+  <button class="bn-item" data-page="data" onclick="goPage('data')"><span class="ic">📊</span><span class="lb">분석</span></button>
+  <button class="bn-item" data-page="vs"   onclick="goPage('vs')"><span class="ic">⚔️</span><span class="lb">VS</span></button>
+  <button class="bn-item" data-page="me"   onclick="goPage('me')"><span class="ic">👤</span><span class="lb">개인</span></button>
+</nav>
+
+<div class="cmdk-overlay" id="cmdkOverlay" onclick="if(event.target===this)closeCmdk()">
+  <div class="cmdk">
+    <input class="cmdk-input" id="cmdkInput" placeholder="멤버, 탭, 월 검색…" autocomplete="off"
+      oninput="cmdkFilter()" onkeydown="cmdkKey(event)">
+    <div class="cmdk-list" id="cmdkList"></div>
+    <div class="cmdk-foot"><span><kbd>↑↓</kbd> 이동</span><span><kbd>Enter</kbd> 선택</span><span><kbd>Esc</kbd> 닫기</span></div>
+  </div>
+</div>
+
+<div class="lvl-overlay" id="lvlOverlay" onclick="if(event.target===this)closeLevelGuide()">
+  <div class="lvl-modal" id="lvlModal"></div>
+</div>
+
+<div class="lvl-overlay" id="ibOverlay" onclick="if(event.target===this)closeIbModal()">
+  <div class="lvl-modal" id="ibModal"></div>
+</div>
+
+<div class="lvl-overlay" id="storyOverlay" onclick="if(event.target===this)closeStoryPreview()">
+  <div class="lvl-modal story-modal" id="storyModal"></div>
+</div>
+
+
+<!-- ===== 앱 스크립트 (로드 순서 중요: core → 페이지들 → 위젯 → 진입점) ===== -->
+<script src="js/core.js"></script>
+<script src="js/page-home.js"></script>
+<script src="js/page-rank.js"></script>
+<script src="js/page-data.js"></script>
+<script src="js/page-vs.js"></script>
+<script src="js/page-me.js"></script>
+<script src="js/celebrate.js"></script>
+<script src="js/widgets.js"></script>
+<script src="js/storycard.js"></script>
+<script src="js/inbody.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>
