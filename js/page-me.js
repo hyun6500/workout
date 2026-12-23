@@ -56,7 +56,7 @@ function openDay(d, n) {
   const w = whoOn(d), mine = n && me() === n, raw = n && DB.cells[d] && DB.cells[d][n];
   openSheet(`<h2>${mdText(d)} ${DOW[dowOf(d)]}요일</h2>
     ${n ? `<div class="day-me">${cap(n, 48, !!raw)}<div><b>${esc(n)}</b><p>${raw ? DB.days[d][n].map(k => `${emo(k)} ${esc(k)}`).join(', ') + (raw !== DB.days[d][n].join(', ') ? `<small>적힌 그대로는 ${esc(raw)}</small>` : '') : '기록이 없어요'}</p></div></div>` : ''}
-    ${mine ? `<div class="btns"><button class="btn" onclick="openEdit('${d}')">${icon(raw ? 'edit' : 'plus', 19)}${raw ? '고치기' : '기록 넣기'}</button></div>` : ''}
+    ${mine && d <= DB.oldTo ? `<p class="fine">${d.slice(0, 4)}년 기록은 앱에서 고칠 수 없어요. 구글 시트의 ${d.slice(2, 4)}_전체 탭에서 고쳐 주세요.</p>` : mine ? `<div class="btns"><button class="btn" onclick="openEdit('${d}')">${icon(raw ? 'edit' : 'plus', 19)}${raw ? '고치기' : '기록 넣기'}</button></div>` : ''}
     <h3>${n ? '이날 함께 한 사람' : '이날 운동한 사람'}</h3>${w.filter(x => x !== n).length ? `<ul class="day-w">${w.filter(x => x !== n).map(x => `<li>${who(x, 28)}<span>${DB.days[d][x].map(k => emo(k) + ' ' + esc(k)).join(', ')}</span></li>`).join('')}</ul>` : '<p class="empty">아무도 없었어요</p>'}`);
 }
 

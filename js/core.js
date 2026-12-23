@@ -66,7 +66,7 @@ const store = {
    targets : { 2026: { 철수: 130 } }
    server  : 2 는 옛 서버, 3 은 한 번에 다 주는 새 서버 */
 const DB = {
-  members: [], days: {}, cells: {}, targets: {}, server: 0, at: 0, fromCache: false,
+  members: [], days: {}, cells: {}, targets: {}, server: 0, at: 0, fromCache: false, oldTo: '',
   quote: null, inbody: { loaded: false, records: [], members: {} }, edits: [],
 };
 
@@ -106,24 +106,31 @@ function fromGrid(rows) {
 }
 
 /* 지난 해 기록의 보관 줄. 카톡봇이 25_전체 를 통째로 읽기 때문에 그 탭은 봇이 아는 모양 그대로 두고,
-   오래된 해는 다른 탭에 둔 뒤 종목사전 아래쪽의 숨긴 줄로 받는다. 한 줄이 한 달이다.
-   ['2023-01', '02 이름=클핏|03 이름=수영;이름=요가', '', ''] */
-const isOldRow = r => /^\d{4}-\d{2}$/.test(String(r[0]).trim());
+   오래된 해의 기록과 목표는 다른 탭에 둔 뒤 종목사전 아래쪽의 숨긴 줄로 받는다.
+   기록은 한 줄이 한 달이고 목표는 한 줄이 한 해다.
+   ['2023-01', '02 이름=클핏|03 이름=수영;이름=요가', '', '']
+   ['2025 목표', '이름=100;이름=125', '', ''] */
+const isOldRow = r => /^\d{4}(-\d{2}| 목표)$/.test(String(r[0]).trim());
+const oldPairs = s => String(s).split(';').map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; });
 function oldDays(rows) {
   const out = [];
   for (const r of rows) for (const day of String(r[1]).split('|')) {
-    const m = day.match(/^(\d{2}) (.+)$/); if (!m) continue;
-    out.push([String(r[0]).trim() + '-' + m[1], m[2].split(';').map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })]);
+    const m = day.match(/^(\d{2}) (.+)$/), ym = String(r[0]).trim();
+    if (m && ym[4] === '-') out.push([ym + '-' + m[1], oldPairs(m[2])]);
   }
   return out;
 }
 
 /* 받은 묶음(옛 서버든 새 서버든 같은 모양)을 저장고에 담는다 */
 function ingest(pack) {
-  const dict = pack.dict || [];
+  const dict = pack.dict || [], olds = dict.filter(isOldRow);
   learnSports(dict.filter(r => !isOldRow(r)));
   DB.members = pack.m.slice();
   DB.targets = {};
+  for (const r of olds) if (/목표$/.test(String(r[0]).trim())) {
+    const g = DB.targets[String(r[0]).trim().slice(0, 4)] = {};
+    oldPairs(r[1]).forEach(([n, v]) => { if (DB.members.includes(n) && +v > 0) g[n] = +v; });
+  }
   for (const y in pack.g || {}) {
     DB.targets[y] = {};
     pack.m.forEach((n, j) => { const v = +pack.g[y][j] || 0; if (v > 0) DB.targets[y][n] = v; });
@@ -136,7 +143,11 @@ function ingest(pack) {
     (DB.days[date] = DB.days[date] || {})[n] = sp;       // 같은 날짜 행이 둘이어도 덮지 않고 모은다
     (DB.cells[date] = DB.cells[date] || {})[n] = text;
   };
-  for (const [date, who] of oldDays(dict.filter(isOldRow))) who.forEach(([n, text]) => { if (DB.members.includes(n)) put(date, n, text); });
+  DB.oldTo = '';                                         // 이날까지는 앱에서 고치지 못한다. 서버가 그 탭에 쓰지 않는다
+  for (const [date, who] of oldDays(olds)) {
+    if (date.slice(0, 4) + '-12-31' > DB.oldTo) DB.oldTo = date.slice(0, 4) + '-12-31';
+    who.forEach(([n, text]) => { if (DB.members.includes(n)) put(date, n, text); });
+  }
   for (const [date, line] of pack.d) for (const j in line) put(date, pack.m[j], line[j]);
   if (pack.quote && pack.quote.q) DB.quote = pack.quote;
   if (pack.inbody) DB.inbody = { loaded: true, records: pack.inbody.records || [], members: pack.inbody.members || {} };
