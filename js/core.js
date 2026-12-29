@@ -94,7 +94,7 @@ let S = {
     firstDate:null,  //   가장 오래된 기록일
     monthly:{},      //   {'YYYY-MM':{name:count}}  (필요 시 확장용)
   },
-  stats:{target:{},remain:{},rate:{},cumul:{}},
+  stats:{target:{},targetYear:{},remain:{},rate:{},cumul:{}},   // targetYear: {'2026':{name:일수}}. 목표는 targetOf 로만 읽는다
   selMonth:null,
   selMember:null,
   quote:null,        // 서버에서 받은 오늘의 명언 (없으면 폴백)
@@ -123,9 +123,11 @@ const todayQuote = () => S.quote || FALLBACK_QUOTES[(NOW.getFullYear()*1000 + da
    - 그 외                   → 빨강 (많이 뒤처짐)
    PACE_MID_FACTOR: 노랑/빨강 경계 계수 (0.85). 이 값을 바꾸면 색 기준이 함께 이동함. */
 const PACE_MID_FACTOR = 0.85;
-function expectedRate(){ return parseFloat(yearPct)/100; }
-function paceGrade(r){
-  const e=expectedRate();
+// 이미 끝난 해는 경과율을 100% 로 본다. 그러지 않으면 새해 첫날에 지난해 71% 가 초록불이 된다
+const yearDone = year => !!year && String(year) < String(NOW.getFullYear());
+function expectedRate(year){ return yearDone(year) ? 1 : parseFloat(yearPct)/100; }
+function paceGrade(r, year){
+  const e=expectedRate(year);
   if(r>=e)                 return {level:'green', c:'',    col:'var(--green)'};
   if(r>=e*PACE_MID_FACTOR) return {level:'amber', c:'mid', col:'var(--amber)'};
   return {level:'red', c:'low', col:'var(--red)'};
@@ -142,8 +144,8 @@ const RATE_PER_DAY = 1/365.25;
    색 기준(expected)은 시간이 갈수록 계속 올라가고, 하루 최대 1회이므로
    "오늘부터 매일 하루도 안 빠지고 운동한다"고 가정하고, 며칠째에
    달성률(=(cumul+d)/target)이 그날의 임계선을 따라잡는지 시뮬레이션한다. */
-function daysToNextGrade(cumul, target){
-  if(!target) return null;
+function daysToNextGrade(cumul, target, year){
+  if(!target || yearDone(year)) return null;   // 끝난 해에는 더 채울 날이 없다
   const g=paceGrade(cumul/target);
   if(g.level==='green') return null;
   const toColor = g.level==='amber' ? 'green' : 'amber';
@@ -309,8 +311,21 @@ async function init(){
   }
 }
 
+/* 그 해의 목표. 해마다 목표가 다르므로 모든 달성률이 이 함수를 거친다.
+   시트의 '목표 일수 2026', '목표 일수 2027' 줄에서 읽는다. 그 해 칸이 비었으면 시트의 '목표 일수' 줄과 같은 규칙으로 바로 전 해 것을 쓴다.
+   줄이 없는 옛 해(2025년)는 남아 있는 가장 이른 해의 목표를 쓴다. */
+function targetOf(name, year){
+  const T=S.stats.targetYear, y=String(year||NOW.getFullYear()), first=Object.keys(T).sort()[0];
+  if(T[y]) return T[y][name] || (T[y-1]||{})[name] || 0;
+  return (y<first && T[first][name]) || S.stats.target[name] || 0;
+}
+// 개인 화면이 보여 줄 해. 고른 달의 해이고, 나중에 합류한 사람은 합류한 해보다 앞으로 가지 않는다
+const viewYear = name => [S.selMonth.slice(0,4), (JOINED[name]||'').slice(0,4)].sort()[1];
+// 끝난 해를 한 줄로 (개인 기록의 안내와 스토리 이미지가 함께 쓴다)
+const yearClosing = (year, cumul, target) => cumul>=target ? `${year}년 목표 ${target}일을 완주했어요` : `${year}년은 목표의 ${Math.floor(cumul/target*100)}%로 마무리했어요`;
+
 function parse(rows){
-  S.raw=[]; S.monthly={}; S.stats={target:{},remain:{},rate:{},cumul:{}};
+  S.raw=[]; S.monthly={}; S.stats={target:{},targetYear:{},remain:{},rate:{},cumul:{}};
   S.legacy={perMember:{}, total:0, firstDate:null, monthly:{}};
   const dateRe=/^\d{4}-\d{2}-\d{2}/;
   function toKSTDate(raw){
@@ -322,6 +337,8 @@ function parse(rows){
   for(const r of rows){
     const key=String(r[0]||'').trim();
     if(key==='목표 일수') MEMBERS.forEach((n,j)=>S.stats.target[n]=+r[j+1]||0);
+    const ty=key.match(/^목표 일수\s*(\d{4})$/);
+    if(ty){ const g=S.stats.targetYear[ty[1]]={}; MEMBERS.forEach((n,j)=>g[n]=+r[j+1]||0); }
     if(key==='남은 횟수') MEMBERS.forEach((n,j)=>S.stats.remain[n]=+r[j+1]||0);
     if(key==='달성률')    MEMBERS.forEach((n,j)=>S.stats.rate[n]=+r[j+1]||0);
     if(key==='누적')      MEMBERS.forEach((n,j)=>S.stats.cumul[n]=+r[j+1]||0);
