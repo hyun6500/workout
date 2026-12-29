@@ -126,10 +126,7 @@ function buildVsRadar(a,b,A,B){
   ];
   const maxOf=k=>Math.max(...all.map(m=>m[k]),1);
   const norm=M=>axes.map(ax=>Math.round(M[ax.k]/maxOf(ax.k)*100));
-  const toRGBA=(name,alpha)=>{
-    const idx=MEMBERS.indexOf(name); // hsl → hsla 문자열
-    return `hsla(${idx*30},62%,56%,${alpha})`;
-  };
+  const toRGBA=(name,alpha)=>avatarColor(name).replace('hsl(','hsla(').replace(')',`,${alpha})`);
   CHARTS.vsRadar=new Chart(document.getElementById('vsRadar'),{type:'radar',
     data:{labels:axes.map(ax=>ax.l),datasets:[
       {label:a,data:norm(A),borderColor:avatarColor(a),backgroundColor:toRGBA(a,.18),borderWidth:2,pointRadius:3,pointBackgroundColor:avatarColor(a)},

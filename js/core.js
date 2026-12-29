@@ -15,8 +15,18 @@ const QUOTE_URL = API_BASE + '?Q=quotejson';
 Chart.register(ChartDataLabels);
 Chart.defaults.plugins.datalabels.display = false; // 필요한 차트에서만 켠다
 
-const MEMBERS = ['상','성경','보현','성우','상필','주현','정현','범진','재현','윤선','아현','윤경'];
-const MEM_COLORS = MEMBERS.map((_,i)=>`hsl(${i*30},62%,56%)`);
+/* ---------- 멤버 ----------
+   ALL_MEMBERS 의 차례는 시트 25_전체 의 2행과 같아야 한다 (이름이 아니라 자리로 읽는다). 새 사람은 맨 끝에 더한다.
+   JOINED 에 합류한 달을 적어 두면 그 달 1일 0시부터 화면에 나오고, 그 전 기간의 순위와 목표에는 들어가지 않는다. */
+const ALL_MEMBERS = ['상','성경','보현','성우','상필','주현','정현','범진','재현','윤선','아현','윤경','지온'];
+const JOINED = {'지온':'2027-01'};
+const MEMBERS = ALL_MEMBERS.filter(n=>!JOINED[n] || Date.now()>=Date.parse(JOINED[n]+'-01T00:00:00+09:00'));
+// 그 해('2026')나 그 달('2026-12')에 함께한 사람. 기간을 정해 순위나 달성률을 낼 때 MEMBERS 대신 쓴다
+const membersIn = p => MEMBERS.filter(n=>!JOINED[n] || JOINED[n].slice(0,p.length)<=p);
+// 사람 색. 앞의 열두 명은 색상환을 30도씩 나눠 쓰고, 그 뒤로는 앞의 색과 겹치지 않는 색을 하나씩 정해 준다
+const EXTRA_HSL = [[170,70,32]];
+const MEM_HSL = ALL_MEMBERS.map((_,i)=>i<12 ? [i*30,62,56] : EXTRA_HSL[(i-12)%EXTRA_HSL.length]);
+const MEM_COLORS = MEM_HSL.map(([h,s,l])=>`hsl(${h},${s}%,${l}%)`);
 const SPORT_COLORS = ['#ff6b3d','#ffd23f','#35cfe3','#6c8cff','#a78bfa','#f26d9d','#2edd8a','#fb923c','#ff5d7a','#9aa6bd'];
 // 정규화된 종목 → 이모지 (달력 뷰용)
 const SPORT_EMOJI = {
@@ -50,9 +60,9 @@ const FALLBACK_QUOTES = [
    "이전 기록"으로만 참고 표시. 대시보드 전체 수치를 한 기준으로 통일하기 위함. */
 const DATA_START = '2025-01-01';
 const DATA_START_YM = DATA_START.slice(0,7);   // '2025-01'
-// DATA_START부터 오늘까지 함께한 개월 수 (올림, 최소 1)
-function monthsTogether(){
-  const s=new Date(DATA_START);
+// DATA_START(나중에 합류한 사람은 합류한 달)부터 오늘까지 함께한 개월 수 (올림, 최소 1)
+function monthsTogether(name){
+  const s=new Date(JOINED[name] ? JOINED[name]+'-01' : DATA_START);
   let m=(NOW.getFullYear()-s.getFullYear())*12 + (NOW.getMonth()-s.getMonth());
   if(NOW.getDate()>=s.getDate()) m+=1;   // 이번 달도 함께한 것으로 카운트
   return Math.max(1, m);

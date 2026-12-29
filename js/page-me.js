@@ -72,7 +72,7 @@ function buildProfile(name){
     bestWd:DOW_KR[bestWd],
     paceLevel:paceG.level, nx,
     badgesOn:achvs.filter(a=>a.on),
-    monthsTogether:monthsTogether(),
+    monthsTogether:monthsTogether(name),
     legacyCount:(S.legacy.perMember[name]||0),
     lvTitle:`Lv.${lv.lv} ${lv.title}`, lvEmoji:lv.e,
     lvNext: lv.next ? {e:lv.next.e, title:lv.next.title, need:lv.need} : null,
@@ -88,9 +88,9 @@ function buildProfile(name){
           <div class="meta">${year}년 누적 <b>${cumulYear}일</b> · 목표 ${target}일 · 달성률 <b>${rate.toFixed(1)}%</b>${proj!==null?` · 🧭 연말 예상 ~${proj}일`:''}</div>
           <div class="meta" style="margin-top:2px">가장 좋아하는 운동: <b>${favSport}</b> · <b>25.01~</b> 누적 ${totalAll}회${(S.legacy.perMember[name]||0)?` <span style="color:var(--muted)">(이전 기록 ${S.legacy.perMember[name]}회 별도)</span>`:''}</div>
         </div>
-        <button class="story-btn" onclick="openStoryPreview()" title="인스타 스토리용 9:16 이미지 미리보기 후 저장">
+        ${totalAll?`<button class="story-btn" onclick="openStoryPreview()" title="인스타 스토리용 9:16 이미지 미리보기 후 저장">
           <span style="font-size:15px">📸</span> 스토리 이미지 저장
-        </button>
+        </button>`:''}
       </div>
       <div class="mini-stats">
         <div class="mini-stat"><div class="v" style="color:${st.current>0?'var(--red)':'var(--muted)'}">${st.current>0?'🔥':'❄️'}${st.current}</div><div class="l">현재 연속</div></div>
@@ -118,10 +118,10 @@ function buildProfile(name){
       <div class="card">
         <div class="card-head"><div class="card-title"><span class="dot" style="background:var(--blue)"></span>요일별 패턴</div><span class="card-sub">25.01~ 전체</span></div>
         <div class="weekday-grid">
-          ${DOW_KR.map((d,i)=>`<div class="wd-cell ${i===bestWd?'best':''}"><div class="d">${d}</div><div class="v">${wd[i]}</div></div>`).join('')}
+          ${DOW_KR.map((d,i)=>`<div class="wd-cell ${totalAll&&i===bestWd?'best':''}"><div class="d">${d}</div><div class="v">${wd[i]}</div></div>`).join('')}
         </div>
         <div style="font-size:12px;color:var(--text2);margin:12px 0 16px;text-align:center">
-          가장 부지런한 요일은 <b style="color:var(--accent)">${DOW_KR[bestWd]}요일</b> 💪
+          ${totalAll?`가장 부지런한 요일은 <b style="color:var(--accent)">${DOW_KR[bestWd]}요일</b> 💪`:'첫 기록을 기다리고 있어요'}
         </div>
         <div style="border-top:1px solid var(--border);padding-top:14px">
           <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:8px">📈 월별 운동 추이</div>

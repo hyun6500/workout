@@ -81,7 +81,7 @@ function renderRank(){
 }
 
 /* ---------- 오운완 레이스 ----------
-   멤버 12명이 트랙 위를 달리는 진행 시각화.
+   멤버 모두가 트랙 위를 달리는 진행 시각화.
    달성률 모드: 목표 대비 % 위치 + "오늘 기준선"(연 경과율, 노란 점선) 표시
    운동일수 모드: 선두를 기준으로 상대 위치
    탭 진입 시 출발선에서 제 위치까지 달려가는 입장 애니메이션 */
@@ -93,7 +93,10 @@ const RACE_RANK_EMOJI=[
   ['🦌','사슴'],           ['🐕','강아지'],           ['🐈','고양이 (기분파)'],
   ['🐔','닭 (가끔 날음)'],  ['🐢','거북이 (꾸준함이 무기)'],['🐌','달팽이'],
   ['🦥','나무늘보'],        ['🥔','감자 (움직임 미확인)'],  ['🪨','돌멩이 (무생물)'],
+  ['🥚','달걀 (부화 대기 중)'],
 ];
+// 사람이 이 표보다 많아져도 화면이 멈추지 않게, 넘치는 순위는 마지막 것을 같이 쓴다
+const rankEmoji=i=>RACE_RANK_EMOJI[Math.min(i,RACE_RANK_EMOJI.length-1)];
 function setRaceMode(m){
   raceMode=m;
   const el=document.getElementById('raceCard');
@@ -103,13 +106,13 @@ function setRaceMode(m){
    VS 탭·개인 기록 탭에서도 사용하는 공용 헬퍼 */
 function raceRankOf(name, year){
   year = year || String(NOW.getFullYear());
-  const rows=MEMBERS.map(n=>{
+  const rows=membersIn(year).map(n=>{
     const c=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);
     const t=S.stats.target[n]||0;
     return {n,days:c,rate:t?c/t:0};
   }).sort((a,b)=>b.rate-a.rate||b.days-a.days);
   const i=Math.max(0,rows.findIndex(r=>r.n===name));
-  const [e,label]=RACE_RANK_EMOJI[Math.min(i,RACE_RANK_EMOJI.length-1)];
+  const [e,label]=rankEmoji(i);
   return {rank:i+1, e, label, short:label.split(' (')[0]};
 }
 // 순위 동물 칩 HTML (클릭 시 랭킹 탭 레이스로 이동)
@@ -145,28 +148,29 @@ function buildRace(year){
   if(!el) return;
   el.dataset.year=year;
   const isCur=year===String(NOW.getFullYear());
+  const mem=membersIn(year);
   const cumul={};
-  MEMBERS.forEach(n=>{cumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
+  mem.forEach(n=>{cumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
 
   /* 달성률 모드: 트랙 스케일 130% — 100% 결승선을 넘어 달리는 초과 달성자 표현.
      130%를 넘으면 트랙 끝에 캡. 운동일수 모드: 선두=트랙 끝 기준 상대 위치 */
   const SCALE=130;
   let rows;
   if(raceMode==='rate'){
-    rows=MEMBERS.map(n=>{
+    rows=mem.map(n=>{
       const t=S.stats.target[n]||0, r=t?cumul[n]/t:0;
       return {n,days:cumul[n],val:t?(r*100).toFixed(0)+'%':'목표없음',
         pos:Math.min(100, r*100/SCALE*100),   // 트랙 내 % 위치
         done:t>0&&r>=1,sort:r};
     });
   }else{
-    const maxD=Math.max(...MEMBERS.map(n=>cumul[n]),1);
-    rows=MEMBERS.map(n=>({n,days:cumul[n],val:cumul[n]+'일',pos:cumul[n]/maxD*100,done:false,sort:cumul[n]}));
+    const maxD=Math.max(...mem.map(n=>cumul[n]),1);
+    rows=mem.map(n=>({n,days:cumul[n],val:cumul[n]+'일',pos:cumul[n]/maxD*100,done:false,sort:cumul[n]}));
   }
   rows.sort((a,b)=>b.sort-a.sort||b.days-a.days);
 
   /* 기준선 2종 (달성률 모드): 목표 100%(초록) + 오늘 기준선(노랑, 올해만).
-     각 레인에 넣어 12번 레인까지 관통 — z-index 0이라 주자·라벨·먼지 뒤로 깔림.
+     각 레인에 넣어 마지막 레인까지 관통 — z-index 0이라 주자·라벨·먼지 뒤로 깔림.
      라벨은 1번 레인에만, 두 선이 가까우면 오늘 라벨을 윗줄로 올림 */
   const goalLeft=100/SCALE*100;
   const todayLeft=parseFloat(yearPct)/SCALE*100;
@@ -189,7 +193,7 @@ function buildRace(year){
              style="--d:${(i*0.07).toFixed(2)}s;left:0%">
           <span class="rr-side">
             <span class="rr-val">${r.done?'🎉 ':''}${r.val}</span>
-            <span class="rr-rank" title="${i+1}위 · ${RACE_RANK_EMOJI[i][1]}">${RACE_RANK_EMOJI[i][0]}</span>
+            <span class="rr-rank" title="${i+1}위 · ${rankEmoji(i)[1]}">${rankEmoji(i)[0]}</span>
           </span>
           <span class="rr-av" style="background:${avatarColor(r.n)}">${i===0&&r.days>0?'<span class="rr-crown">👑</span>':''}${initial(r.n)}</span>
         </div>
@@ -209,7 +213,7 @@ function buildRace(year){
     <div class="race-legend">${raceMode==='rate'
       ?`<b style="color:var(--green)">초록 점선 🏁</b> = 연간 목표 100% (트랙은 130%까지 — 넘어서도 계속 달립니다!)${isCur?` · <b style="color:var(--amber)">노란 점선 📍</b> = 오늘까지 왔어야 할 위치(연 경과율 ${yearPct}%) — 노란 선보다 앞이면 페이스 초과 중`:''}`
       :`🏁 선두 기준 상대 위치 · 선두와의 거리가 곧 따라잡을 일수예요`}
-      <br>동물은 이름이 아니라 <b>순위</b>에 붙어요: 1위 🐆 치타 ~ 10위 🦥 나무늘보, 11위 🥔 감자, 12위 🪨 돌멩이 — 순위가 바뀌면 동물도 바뀝니다</div>`;
+      <br>동물은 이름이 아니라 <b>순위</b>에 붙어요: 1위 🐆 치타 ~ 10위 🦥 나무늘보, 11위 🥔 감자, 12위 🪨 돌멩이${rows.length>12?', 13위 🥚 달걀':''} — 순위가 바뀌면 동물도 바뀝니다</div>`;
 
   // 입장 애니메이션: 출발선 → 제 위치 (재진입·토글 시에도 매번 리플레이)
   raceEnter(el);
@@ -226,8 +230,8 @@ function prevMonthOf(m){
 function renderRankYear(toggle){
   const y=S.rankYear;
   const prevY=String(parseInt(y)-1);
-  const cumul={}; MEMBERS.forEach(n=>{cumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(y)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
-  const prevCumul={}; MEMBERS.forEach(n=>{prevCumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(prevY)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
+  const cumul={}; membersIn(y).forEach(n=>{cumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(y)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
+  const prevCumul={}; membersIn(prevY).forEach(n=>{prevCumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(prevY)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
 
   document.getElementById('page-rank').innerHTML = `
     <div class="sec-eyebrow">Leaderboard</div>
@@ -364,12 +368,13 @@ function buildYearDiversity(y, prevY){
 // 연간 목표 달성 현황
 function buildYearGoalCard(y, cumul){
   const isCur=y===String(NOW.getFullYear());
-  const rows=MEMBERS.map(n=>({n,c:cumul[n],t:S.stats.target[n]||0}))
+  const mem=membersIn(y);
+  const rows=mem.map(n=>({n,c:cumul[n],t:S.stats.target[n]||0}))
     .map(x=>({...x,rate:x.t?x.c/x.t:0}))
     .sort((a,b)=>b.rate-a.rate);
   const reached=rows.filter(x=>x.c>=x.t&&x.t>0).length;
-  const totalC=MEMBERS.reduce((s,n)=>s+cumul[n],0);
-  const totalT=MEMBERS.reduce((s,n)=>s+(S.stats.target[n]||0),0);
+  const totalC=mem.reduce((s,n)=>s+cumul[n],0);
+  const totalT=mem.reduce((s,n)=>s+(S.stats.target[n]||0),0);
   const groupPct=totalT?Math.round(totalC/totalT*100):0;
   const top=rows.slice(0,6);
   document.getElementById('yearGoalCard').innerHTML=`
@@ -391,7 +396,7 @@ function buildYearGoalCard(y, cumul){
 function buildYearLeaderboard(y, cumul, prevCumul){
   const prevRank={}; Object.entries(prevCumul).sort((a,b)=>b[1]-a[1]).forEach(([n],i)=>prevRank[n]=i+1);
   const isCur=y===String(NOW.getFullYear());
-  const sorted=MEMBERS.map(n=>({name:n,cumul:cumul[n],target:S.stats.target[n]||0,
+  const sorted=membersIn(y).map(n=>({name:n,cumul:cumul[n],target:S.stats.target[n]||0,
     rate:S.stats.target[n]?cumul[n]/S.stats.target[n]:0})).sort((a,b)=>b.cumul-a.cumul);
   const rows=sorted.map((p,i)=>{
     const rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';
@@ -466,7 +471,7 @@ function buildWeeklyChallenge(){
   const weekEntries=S.raw.filter(e=>e.date>=weekStart && e.date<=TODAY);
   let groupCount=0; const perMember={};
   for(const e of weekEntries)for(const n of Object.keys(e.data)){groupCount++;perMember[n]=(perMember[n]||0)+1;}
-  const GOAL=40; // 주간 그룹 목표 (12명 × 약 3~4회)
+  const GOAL=40; // 주간 그룹 목표 (13명 x 약 3회)
   const pct=Math.min(100, Math.round(groupCount/GOAL*100));
   const top=Object.entries(perMember).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const maxV=top[0]?top[0][1]:1;
@@ -510,9 +515,10 @@ function buildLeaderboard(m, prevYM){
   const prevRank={};
   Object.entries(prevMd).sort((a,b)=>b[1]-a[1]).forEach(([n],i)=>prevRank[n]=i+1);
   const year=m.slice(0,4);
+  const mem=membersIn(m);
   const yearCumul={};
-  MEMBERS.forEach(n=>{yearCumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)&&ym<=m).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
-  const sorted=MEMBERS.map(n=>({name:n,count:md[n]||0,cumul:yearCumul[n],target:S.stats.target[n]||0,
+  mem.forEach(n=>{yearCumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)&&ym<=m).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
+  const sorted=mem.map(n=>({name:n,count:md[n]||0,cumul:yearCumul[n],target:S.stats.target[n]||0,
     rate:S.stats.target[n]?yearCumul[n]/S.stats.target[n]:0})).sort((a,b)=>b.count-a.count);
   const rows=sorted.map((p,i)=>{
     const rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';

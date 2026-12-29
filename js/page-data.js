@@ -163,21 +163,22 @@ function buildCumulChart(m){
   const maxMo=isCur?parseInt(nowYM.slice(5,7)):12;
   const yms=[]; for(let mo=1;mo<=maxMo;mo++){const ym=`${year}-${String(mo).padStart(2,'0')}`;if(S.monthly[ym])yms.push(ym);}
   if(!yms.length)return;
-  const cumul=MEMBERS.map(n=>yms.reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0));
-  const remain=MEMBERS.map((n,i)=>Math.max(0,(S.stats.target[n]||0)-cumul[i]));
-  const rate=MEMBERS.map((n,i)=>{const t=S.stats.target[n]||1;return parseFloat((cumul[i]/t*100).toFixed(1));});
+  const mem=membersIn(year), cols=mem.map(avatarColor);
+  const cumul=mem.map(n=>yms.reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0));
+  const remain=mem.map((n,i)=>Math.max(0,(S.stats.target[n]||0)-cumul[i]));
+  const rate=mem.map((n,i)=>{const t=S.stats.target[n]||1;return parseFloat((cumul[i]/t*100).toFixed(1));});
   const ds=[
-    {label:'누적 운동',data:cumul,backgroundColor:MEMBERS.map((_,i)=>MEM_COLORS[i]),borderWidth:0,borderRadius:3,yAxisID:'y',stack:'s'},
-    {label:'목표까지',data:remain,backgroundColor:MEMBERS.map((_,i)=>MEM_COLORS[i].replace('hsl(','hsla(').replace(')',',0.10)')),
-      borderColor:MEMBERS.map((_,i)=>MEM_COLORS[i].replace('hsl(','hsla(').replace(')',',0.45)')),borderWidth:1.5,borderSkipped:false,yAxisID:'y',stack:'s'},
+    {label:'누적 운동',data:cumul,backgroundColor:cols,borderWidth:0,borderRadius:3,yAxisID:'y',stack:'s'},
+    {label:'목표까지',data:remain,backgroundColor:cols.map(c=>c.replace('hsl(','hsla(').replace(')',',0.10)')),
+      borderColor:cols.map(c=>c.replace('hsl(','hsla(').replace(')',',0.45)')),borderWidth:1.5,borderSkipped:false,yAxisID:'y',stack:'s'},
     {label:'달성률(%)',type:'line',data:rate,borderColor:f.amber,backgroundColor:'transparent',borderWidth:2,pointRadius:3,pointBackgroundColor:f.amber,tension:.3,yAxisID:'y2',order:0},
   ];
-  if(isCur)ds.push({label:`기준 ${yearPct}%`,type:'line',data:MEMBERS.map(()=>parseFloat(yearPct)),borderColor:f.red,borderWidth:1.5,borderDash:[5,4],pointRadius:0,yAxisID:'y2',order:0});
-  const yMax=Math.ceil(Math.max(...MEMBERS.map(n=>S.stats.target[n]||0),...cumul)*1.15/5)*5;
-  CHARTS.cumul=new Chart(document.getElementById('cumulChart'),{type:'bar',data:{labels:MEMBERS,datasets:ds},
+  if(isCur)ds.push({label:`기준 ${yearPct}%`,type:'line',data:mem.map(()=>parseFloat(yearPct)),borderColor:f.red,borderWidth:1.5,borderDash:[5,4],pointRadius:0,yAxisID:'y2',order:0});
+  const yMax=Math.ceil(Math.max(...mem.map(n=>S.stats.target[n]||0),...cumul)*1.15/5)*5;
+  CHARTS.cumul=new Chart(document.getElementById('cumulChart'),{type:'bar',data:{labels:mem,datasets:ds},
     options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:30}},
       plugins:{legend:{labels:{color:f.muted,font:{size:10},boxWidth:9,padding:5,filter:i=>['누적 운동','목표까지','달성률(%)',`기준 ${yearPct}%`].includes(i.text)}},
-        tooltip:{callbacks:{label:c=>{if(c.dataset.label==='목표까지'){const n=MEMBERS[c.dataIndex];return ` 잔여 ${c.raw}일 (목표 ${S.stats.target[n]}일)`;}if(c.dataset.yAxisID==='y2')return ` 달성률 ${Number(c.raw).toFixed(1)}%`;return ` 누적 ${c.raw}일`;}}}},
+        tooltip:{callbacks:{label:c=>{if(c.dataset.label==='목표까지'){const n=mem[c.dataIndex];return ` 잔여 ${c.raw}일 (목표 ${S.stats.target[n]}일)`;}if(c.dataset.yAxisID==='y2')return ` 달성률 ${Number(c.raw).toFixed(1)}%`;return ` 누적 ${c.raw}일`;}}}},
       scales:{x:{stacked:true,ticks:{color:f.text,font:{size:11,weight:'600'}},grid:{display:false}},
         y:{stacked:true,max:yMax,ticks:{color:f.muted,font:{size:10}},grid:{color:f.grid},beginAtZero:true,title:{display:true,text:'운동 일수',color:f.muted,font:{size:10}}},
         y2:{position:'right',min:0,max:120,ticks:{color:f.amber,font:{size:10},callback:v=>v+'%'},grid:{display:false}}}}});

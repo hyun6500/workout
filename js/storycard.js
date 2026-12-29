@@ -8,9 +8,8 @@
    멤버 색(HSL) 기반 그라데이션 배경.
    ================================================================= */
 function memberHSL(name){
-  const idx=MEMBERS.indexOf(name);
-  const h=idx>=0?idx*30:210;
-  return {h, s:62, l:56};
+  const [h,s,l]=MEM_HSL[MEMBERS.indexOf(name)]||[210,62,56];
+  return {h, s, l};
 }
 function roundRect(ctx,x,y,w,h,r){
   if(w<2*r)r=w/2; if(h<2*r)r=h/2;

@@ -195,7 +195,7 @@ function celebAll_(){
     // 오늘 전원 달성
     const todayEntry = S.raw.find(e => e.date === TODAY);
     if(todayEntry && Object.keys(todayEntry.data).length === MEMBERS.length){
-      add(null, '🎉', `오늘 <b>전원 달성</b>!`, '12명이 모두 불을 켠 날 — 캡처각입니다', 120, 'group');
+      add(null, '🎉', `오늘 <b>전원 달성</b>!`, `${MEMBERS.length}명이 모두 불을 켠 날 — 캡처각입니다`, 120, 'group');
     }
     // 그룹 무결석 릴레이 신기록
     const set = new Set(S.raw.map(e => e.date));

@@ -57,7 +57,7 @@ function renderHome(){
           </div>
         </div>
       </div>
-      <div class="lanes">${lanes}</div>
+      <div class="lanes" style="--n:${MEMBERS.length};--half:${Math.ceil(MEMBERS.length/2)}">${lanes}</div>
     </div>
 
     <div id="celebBanner"></div>
@@ -67,7 +67,7 @@ function renderHome(){
 
     <div class="stat-row mb14">
       ${statCard('이달 총 운동',total,'회',(hot?`🔥 ${hot.n} ${hot.current}일 연속`:''),'var(--accent)')}
-      ${statCard('활동 멤버',active,'명',`전체 ${MEMBERS.length}명 중`,'var(--amber)')}
+      ${statCard('활동 멤버',active,'명',`전체 ${membersIn(m).length}명 중`,'var(--amber)')}
       ${statCard('평균 달성률',(avgRate*100).toFixed(1),'%',`기준 ${yearPct}% 경과`,'var(--blue)',false,1)}
       ${statCard('이달의 MVP',mvp?mvp[0]:'—','',mvp?`${mvp[1]}일 운동 🏆`:'','var(--purple)',true)}
     </div>
@@ -119,7 +119,7 @@ function buildInsights(){
 
   // 1) 전원 달성
   if(doneNames.length===MEMBERS.length)
-    cards.push({e:'🎉',t:`오늘 <b>전원 달성</b>!`,s:'12명이 모두 불을 켠 날. 캡처해 두세요.',c:'var(--accent2)',w:100});
+    cards.push({e:'🎉',t:`오늘 <b>전원 달성</b>!`,s:`${MEMBERS.length}명이 모두 불을 켠 날. 캡처해 두세요.`,c:'var(--accent2)',w:100});
 
   // 2) 이번 주 모멘텀 (월~오늘 vs 지난주 같은 구간)
   {
@@ -152,7 +152,7 @@ function buildInsights(){
   // 4) 이달 라이징 스타 (전월 대비 증가 최대)
   {
     const prevYM=prevMonthOf(S.selMonth), pmd=S.monthly[prevYM]||{};
-    const rise=MEMBERS.map(n=>({n,d:(md[n]||0)-(pmd[n]||0),cur:md[n]||0}))
+    const rise=membersIn(prevYM).map(n=>({n,d:(md[n]||0)-(pmd[n]||0),cur:md[n]||0}))
       .filter(x=>x.d>=3&&x.cur>0).sort((a,b)=>b.d-a.d)[0];
     if(rise) cards.push({e:'🚀',t:`이달의 라이징 스타 <b>${rise.n}</b>`,s:`전월 대비 +${rise.d}일 (이달 ${rise.cur}일)`,c:'var(--pink)',w:50});
   }
