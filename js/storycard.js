@@ -204,6 +204,8 @@ function renderStoryCanvas(){
       col=paceCol.green;
       txt='아직 목표 미설정';
       if(D.lvNext) txt+=`   |   다음 레벨 ${D.lvNext.e} ${D.lvNext.title}까지 ${D.lvNext.need}회`;
+    }else if(D.closing){
+      txt=D.closing;
     }else if(D.paceLevel==='green'){
       txt='초록불 순항 중';
       txt += D.lvNext

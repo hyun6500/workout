@@ -22,10 +22,10 @@ function selectMember(n){S.selMember=n;profCalYM=null;renderPage('me');}
 
 function buildProfile(name){
   const st=streakInfo(name);
-  const year=S.selMonth.slice(0,4);
+  const year=viewYear(name);
   const dates=[...activeDates(name)].sort();
   const cumulYear=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[name]||0),0);
-  const target=S.stats.target[name]||0;
+  const target=targetOf(name,year);
   const rate=target?(cumulYear/target*100):0;
   const totalAll=dates.length;
   const lv=levelInfo(totalAll);
@@ -48,8 +48,8 @@ function buildProfile(name){
   for(const[sp,{per}]of Object.entries(allSports)){const top=Object.entries(per).sort((a,b)=>b[1]-a[1])[0];if(top&&top[0]===name)masteryCount++;}
 
   // 페이스 판정 + 다음 색까지 필요 일수
-  const paceG=paceGrade(target?cumulYear/target:0);
-  const nx=daysToNextGrade(cumulYear, target);
+  const paceG=paceGrade(target?cumulYear/target:0, year);
+  const nx=daysToNextGrade(cumulYear, target, year);
 
   // 배지
   const achvs=[
@@ -57,7 +57,7 @@ function buildProfile(name){
     {on:st.longest>=14,e:'⚡',t:'2주 연속',s:'최장 14일+'},
     {on:totalAll>=50,e:'💪',t:'50회 달성',s:'누적 50회'},
     {on:totalAll>=100,e:'🏆',t:'100회 클럽',s:'누적 100회'},
-    {on:rate>=parseFloat(yearPct),e:'🎯',t:'페이스 유지',s:'목표 페이스 이상'},
+    {on:paceG.level==='green',e:'🎯',t:'페이스 유지',s:'목표 페이스 이상'},
     {on:masteryCount>=1,e:'🏅',t:'종목 장인',s:`${masteryCount}개 종목 1위`},
     {on:Object.keys(sportCount).length>=4,e:'🌈',t:'올라운더',s:'4종목+ 경험'},
     {on:st.current>=3,e:'✨',t:'현재 연속중',s:`${st.current}일 진행`},
@@ -70,13 +70,13 @@ function buildProfile(name){
     favSport, masteryCount,
     sportTop:sportSorted.slice(0,5),
     bestWd:DOW_KR[bestWd],
-    paceLevel:paceG.level, nx,
+    paceLevel:paceG.level, nx, closing:yearDone(year)&&target?yearClosing(year,cumulYear,target):'',
     badgesOn:achvs.filter(a=>a.on),
     monthsTogether:monthsTogether(name),
     legacyCount:(S.legacy.perMember[name]||0),
     lvTitle:`Lv.${lv.lv} ${lv.title}`, lvEmoji:lv.e,
     lvNext: lv.next ? {e:lv.next.e, title:lv.next.title, need:lv.need} : null,
-    rankAnimal:(typeof raceRankOf==='function')?raceRankOf(name):null,
+    rankAnimal:(typeof raceRankOf==='function')?raceRankOf(name,year):null,
   };
 
   document.getElementById('profileBody').innerHTML=`
@@ -105,7 +105,7 @@ function buildProfile(name){
         </div>
         <div class="xp-bar"><div class="xp-fill" style="width:${Math.round(lv.progress*100)}%"></div></div>
       </div>
-      ${buildPaceNudge(paceG, nx, target)}
+      ${buildPaceNudge(paceG, nx, target, S.storyData.closing)}
       ${(S.legacy.perMember[name]||0) ? `<div style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center">
         📎 이전 기록(24년 이전) <b style="color:var(--text2)">${S.legacy.perMember[name]}회</b> — 지금 지표는 모두 <b style="color:var(--text2)">25.01~</b> 기준이에요</div>` : ''}
     </div>
@@ -175,10 +175,14 @@ function buildProfile(name){
 }
 
 // 개인 프로필 — 다음 색 등급까지 안내 카드
-function buildPaceNudge(paceG, nx, target){
+function buildPaceNudge(paceG, nx, target, closing){
   if(!target){
     return `<div class="pace-nudge keep"><span class="pn-emoji">🎯</span>
       <span class="pn-text">아직 목표가 설정되지 않았어요. 목표를 정하면 페이스 안내를 볼 수 있어요.</span></div>`;
+  }
+  if(closing){   // 끝난 해는 앞으로 할 일이 아니라 결과를 적는다
+    return `<div class="pace-nudge ${paceG.level==='green'?'keep':''}"><span class="pn-emoji">🏁</span>
+      <span class="pn-text">${closing}</span></div>`;
   }
   if(!nx || paceG.level==='green'){
     return `<div class="pace-nudge keep"><span class="pn-emoji">🟢</span>

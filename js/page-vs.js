@@ -8,9 +8,9 @@
    ================================================================= */
 function vsMetrics(name){
   const md=S.monthly[S.selMonth]||{};
-  const year=S.selMonth.slice(0,4);
+  const year=viewYear(name);
   const cumulYear=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[name]||0),0);
-  const target=S.stats.target[name]||0;
+  const target=targetOf(name,year);
   const st=streakInfo(name);
   const sports=new Set();
   for(const e of S.raw)if(e.data[name])for(const s of e.data[name]){const k=normSport(s);if(k)sports.add(k);}

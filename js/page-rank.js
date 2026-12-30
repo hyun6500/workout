@@ -108,7 +108,7 @@ function raceRankOf(name, year){
   year = year || String(NOW.getFullYear());
   const rows=membersIn(year).map(n=>{
     const c=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);
-    const t=S.stats.target[n]||0;
+    const t=targetOf(n,year);
     return {n,days:c,rate:t?c/t:0};
   }).sort((a,b)=>b.rate-a.rate||b.days-a.days);
   const i=Math.max(0,rows.findIndex(r=>r.n===name));
@@ -117,7 +117,7 @@ function raceRankOf(name, year){
 }
 // 순위 동물 칩 HTML (클릭 시 랭킹 탭 레이스로 이동)
 function rankAnimalChip(name){
-  const rk=raceRankOf(name);
+  const rk=raceRankOf(name, viewYear(name));
   return `<span class="rank-animal" title="연간 달성률 ${rk.rank}위 · ${rk.label} — 누르면 레이스 보기"
     onclick="event.stopPropagation();goPage('rank')"><span class="ra-e">${rk.e}</span>${rk.short} · ${rk.rank}위</span>`;
 }
@@ -158,7 +158,7 @@ function buildRace(year){
   let rows;
   if(raceMode==='rate'){
     rows=mem.map(n=>{
-      const t=S.stats.target[n]||0, r=t?cumul[n]/t:0;
+      const t=targetOf(n,year), r=t?cumul[n]/t:0;
       return {n,days:cumul[n],val:t?(r*100).toFixed(0)+'%':'목표없음',
         pos:Math.min(100, r*100/SCALE*100),   // 트랙 내 % 위치
         done:t>0&&r>=1,sort:r};
@@ -369,12 +369,12 @@ function buildYearDiversity(y, prevY){
 function buildYearGoalCard(y, cumul){
   const isCur=y===String(NOW.getFullYear());
   const mem=membersIn(y);
-  const rows=mem.map(n=>({n,c:cumul[n],t:S.stats.target[n]||0}))
+  const rows=mem.map(n=>({n,c:cumul[n],t:targetOf(n,y)}))
     .map(x=>({...x,rate:x.t?x.c/x.t:0}))
     .sort((a,b)=>b.rate-a.rate);
   const reached=rows.filter(x=>x.c>=x.t&&x.t>0).length;
   const totalC=mem.reduce((s,n)=>s+cumul[n],0);
-  const totalT=mem.reduce((s,n)=>s+(S.stats.target[n]||0),0);
+  const totalT=mem.reduce((s,n)=>s+targetOf(n,y),0);
   const groupPct=totalT?Math.round(totalC/totalT*100):0;
   const top=rows.slice(0,6);
   document.getElementById('yearGoalCard').innerHTML=`
@@ -396,8 +396,8 @@ function buildYearGoalCard(y, cumul){
 function buildYearLeaderboard(y, cumul, prevCumul){
   const prevRank={}; Object.entries(prevCumul).sort((a,b)=>b[1]-a[1]).forEach(([n],i)=>prevRank[n]=i+1);
   const isCur=y===String(NOW.getFullYear());
-  const sorted=membersIn(y).map(n=>({name:n,cumul:cumul[n],target:S.stats.target[n]||0,
-    rate:S.stats.target[n]?cumul[n]/S.stats.target[n]:0})).sort((a,b)=>b.cumul-a.cumul);
+  const sorted=membersIn(y).map(n=>{const t=targetOf(n,y);return {name:n,cumul:cumul[n],target:t,rate:t?cumul[n]/t:0};})
+    .sort((a,b)=>b.cumul-a.cumul);
   const rows=sorted.map((p,i)=>{
     const rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';
     const pr=prevRank[p.name];
@@ -406,8 +406,8 @@ function buildYearLeaderboard(y, cumul, prevCumul){
       delta=d>0?`<span class="delta up" title="전년 대비 순위 ${d}계단 상승">▲${d}</span>`
         :d<0?`<span class="delta dn" title="전년 대비 순위 ${-d}계단 하락">▼${-d}</span>`
         :`<span class="delta eq" title="전년과 순위 동일">—</span>`;}
-    const pct=(p.rate*100).toFixed(1),pn=parseFloat(pct),{c,col}=paceGrade(p.rate);
-    const nextChip=nextGradeChip(p.cumul, p.target);
+    const pct=(p.rate*100).toFixed(1),pn=parseFloat(pct),{c,col}=paceGrade(p.rate,y);
+    const nextChip=nextGradeChip(p.cumul, p.target, y);
     // 연말 예상 (올해만)
     let projChip='';
     if(isCur){
@@ -429,8 +429,8 @@ function buildYearLeaderboard(y, cumul, prevCumul){
 }
 
 // 순위표 rate-detail 뒤에 붙일 "다음 색까지 +N일" 칩
-function nextGradeChip(cumul, target){
-  const nx=daysToNextGrade(cumul, target);
+function nextGradeChip(cumul, target, year){
+  const nx=daysToNextGrade(cumul, target, year);
   if(!nx) return '';
   const toGreen = nx.toColor==='green';
   const dotEmoji = toGreen ? '🟢' : '🟡';
@@ -518,8 +518,8 @@ function buildLeaderboard(m, prevYM){
   const mem=membersIn(m);
   const yearCumul={};
   mem.forEach(n=>{yearCumul[n]=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)&&ym<=m).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);});
-  const sorted=mem.map(n=>({name:n,count:md[n]||0,cumul:yearCumul[n],target:S.stats.target[n]||0,
-    rate:S.stats.target[n]?yearCumul[n]/S.stats.target[n]:0})).sort((a,b)=>b.count-a.count);
+  const sorted=mem.map(n=>{const t=targetOf(n,year);return {name:n,count:md[n]||0,cumul:yearCumul[n],target:t,rate:t?yearCumul[n]/t:0};})
+    .sort((a,b)=>b.count-a.count);
   const rows=sorted.map((p,i)=>{
     const rc=i===0?'r1':i===1?'r2':i===2?'r3':'rn';
     const pr=prevRank[p.name];
@@ -528,8 +528,8 @@ function buildLeaderboard(m, prevYM){
       delta=d>0?`<span class="delta up" title="전월 대비 순위 ${d}계단 상승">▲${d}</span>`
         :d<0?`<span class="delta dn" title="전월 대비 순위 ${-d}계단 하락">▼${-d}</span>`
         :`<span class="delta eq" title="전월과 순위 동일">—</span>`;}
-    const pct=(p.rate*100).toFixed(1),pn=parseFloat(pct),{c,col}=paceGrade(p.rate);
-    const nextChip=nextGradeChip(p.cumul, p.target);
+    const pct=(p.rate*100).toFixed(1),pn=parseFloat(pct),{c,col}=paceGrade(p.rate,year);
+    const nextChip=nextGradeChip(p.cumul, p.target, year);
     return `<tr onclick="openMember('${p.name}')">
       <td><span class="rank-badge ${rc}">${i+1}</span></td>
       <td><span class="av-sm" style="background:${avatarColor(p.name)}">${initial(p.name)}</span><b>${p.name}</b></td>

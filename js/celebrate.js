@@ -30,9 +30,9 @@ function celebShiftDate(dateStr, minusDays){
 
 /* 특정 날짜 시점의 페이스 신호등 등급 (그 날까지의 누적 vs 그 날까지의 경과율) */
 function celebGradeAt(name, dayStr){
-  const target = S.stats.target[name] || 0;
-  if(!target) return null;
   const year = dayStr.slice(0,4);
+  const target = targetOf(name, year);
+  if(!target) return null;
   let cum = 0;
   for(const e of S.raw){
     if(e.date <= dayStr && e.date.startsWith(year) && e.data[name]) cum++;
@@ -156,7 +156,7 @@ function celebAll_(){
 
   /* ---------- 8) 연간 목표 100% 달성 ---------- */
   MEMBERS.forEach(n => {
-    const target = S.stats.target[n] || 0;
+    const target = targetOf(n, year);
     if(!target) return;
     const dates = [...activeDates(n)].filter(d => d.startsWith(year)).sort();
     if(dates.length < target) return;

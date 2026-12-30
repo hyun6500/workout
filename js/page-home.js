@@ -171,7 +171,7 @@ function buildInsights(){
     const year=String(NOW.getFullYear());
     const lead=MEMBERS.map(n=>{
       const c=Object.keys(S.monthly).filter(ym=>ym.startsWith(year)).reduce((s,ym)=>s+(S.monthly[ym]?.[n]||0),0);
-      const t=S.stats.target[n]||0;
+      const t=targetOf(n,year);
       return {n,rate:t?c/t:0,proj:projectYearEnd(c),t};
     }).filter(x=>x.t>0).sort((a,b)=>b.rate-a.rate)[0];
     if(lead&&lead.proj) cards.push({e:'🧭',t:`페이스 1위 <b>${lead.n}</b> · 달성률 ${(lead.rate*100).toFixed(0)}%`,s:`이 페이스면 연말 예상 약 ${lead.proj}일`,c:'var(--green)',w:40});
